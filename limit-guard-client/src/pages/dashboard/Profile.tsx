@@ -13,28 +13,40 @@ const Profile = () => {
   const [loading, setLoading] = useState(false);
 
   const handleSave = async() => {
-    setIsEditing(false);
-    if(fullname === user?.fullname) {
+    const trimmed = fullname.trim();
+
+    if(!trimmed) {
+      return toast.error("Full name cannot be empty.");
+    }
+    if(trimmed === user?.fullname) {
       return toast.error("No changes detected.");
     }
 
     try {
       setLoading(true);
-      const { data } = await httpRequest.put("/user/update-profile", { fullname });
+      const { data } = await httpRequest.put("/user/update-profile", { fullname: trimmed });
       toast.success(data.message);
       setUser({
-        fullname,
+        fullname: trimmed,
       });
+      setFullname(trimmed);
+      // Exit edit mode only after a successful save
+      setIsEditing(false);
     } catch (error) {
+      // Stay in edit mode so the user's input is not silently discarded
       clientCatchError(error);
     }
     finally{
       setLoading(false);
-      setIsEditing(false);
     }
   }
 
-  if(loading) return <ProfileSkeleton/>
+  const handleCancel = () => {
+    setFullname(user?.fullname ?? "");
+    setIsEditing(false);
+  }
+
+  if(!user) return <ProfileSkeleton/>
 
   return (
     <div className="min-h-screen bg-gray-50/50 p-4 md:p-8">
@@ -55,7 +67,7 @@ const Profile = () => {
             </button>
           ) : (
             <div className="flex gap-2">
-              <button onClick={() => setIsEditing(false)} className="px-4 py-2 text-gray-600 hover:text-gray-900 text-sm font-medium">Cancel</button>
+              <button onClick={handleCancel} className="px-4 py-2 text-gray-600 hover:text-gray-900 text-sm font-medium">Cancel</button>
               <button onClick={handleSave} disabled={loading} className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition text-sm font-semibold shadow-md shadow-indigo-200">
                 <Save size={16} /> {loading ? "Changes Saving..." : "Save Changes"}
               </button>

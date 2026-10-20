@@ -11,6 +11,12 @@ const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
 
   const statusCode = err.statusCode ?? 500;
 
+  // Always log server-side so production errors are traceable
+  console.error(`[${req.method} ${req.originalUrl}] ${statusCode}:`, err.message);
+  if (isDev && err.stack) {
+    console.error(err.stack);
+  }
+
   const response: {
     success: boolean;
     status: number;

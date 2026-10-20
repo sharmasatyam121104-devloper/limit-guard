@@ -96,3 +96,6 @@ Desktop.ini
 *.pem
 *.key
 *.crt
+
+*.rdb
+*.bak

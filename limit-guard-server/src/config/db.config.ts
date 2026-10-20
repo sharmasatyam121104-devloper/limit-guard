@@ -17,10 +17,9 @@ const connectDB = async()=>{
         console.log(`Database connected`);
     } 
     catch (error) {
-        if(error instanceof Error){
-           console.log(`Error in DB connection - ${error.message}`)
-           return process.exit(1)   
-        }
+        const message = error instanceof Error ? error.message : String(error)
+        console.error(`Error in DB connection - ${message}`)
+        process.exit(1)
     }
 }
 

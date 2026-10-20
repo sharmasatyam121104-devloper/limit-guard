@@ -1,7 +1,5 @@
 import { Request, Response } from "express";
 import * as playGroundService from "./playGround.services"
-import PlayGroundRouter from "./playGround.routes";
-import { getRoutes } from "./utils/getRoutes";
 
 export const getProducts = (req: Request, res: Response)=>{
     const data = playGroundService.getProducts()
@@ -27,14 +25,3 @@ export const getBooks = (req: Request, res: Response)=>{
     const data = playGroundService.getBooks()
     res.json({data})
 }
-
-
-
-export const getApiList = (req: Request, res: Response) => {
-  const routes = getRoutes(PlayGroundRouter);
-
-  res.json({
-    totalApis: routes.length,
-    routes,
-  });
-};

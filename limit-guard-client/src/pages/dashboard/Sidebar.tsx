@@ -9,14 +9,8 @@ import {
   User,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import "animate.css";
 import { useEffect } from "react";
-import httpRequest from "../../utils/httpRequest";
-import { toast } from "sonner";
-import clientCatchError from "../../utils/clientCatchError";
-import { useState } from "react";
-import { useAuthStore } from "../../store/authStore";
-import { useNavigate } from "react-router-dom";
+import { useLogout } from "../../hooks/useLogout";
 
 interface SidebarProps {
   isSideBarOpen: boolean;
@@ -26,17 +20,15 @@ interface SidebarProps {
 const Sidebar = ({ isSideBarOpen, setIsSideBarOpen }: SidebarProps) => {
   const location = useLocation();
   const currentLocation = location.pathname.split("/").pop();
-  const [logoutLoading, setLogoutLoading] = useState(false);
-  const navigate = useNavigate();
-  const {  setUser } = useAuthStore();
+  const { logout, logoutLoading } = useLogout();
 
   const sideBarItems = [
-    { icon: LayoutDashboard, label: "Dashboard", route: "", active: false },
-    { icon: User, label: "Profile", route: "profile", active: false },
-    { icon: Play, label: "API Playground", route: "playground", active: false },
-    { icon: BarChart2, label: "Usage", route: "usage", active: false },
-    { icon: ShieldAlert, label: "Rate Limit", route: "rate-limit", active: false },
-    { icon: Activity, label: "Activity", route: "activity", active: false },
+    { icon: LayoutDashboard, label: "Dashboard", route: "" },
+    { icon: User, label: "Profile", route: "profile" },
+    { icon: Play, label: "API Playground", route: "playground" },
+    { icon: BarChart2, label: "Usage", route: "usage" },
+    { icon: ShieldAlert, label: "Rate Limit", route: "rate-limit" },
+    { icon: Activity, label: "Activity", route: "activity" },
   ];
 
   useEffect(() => {
@@ -44,22 +36,6 @@ const Sidebar = ({ isSideBarOpen, setIsSideBarOpen }: SidebarProps) => {
       setIsSideBarOpen(false);
     }
   }, [location.pathname, setIsSideBarOpen]);
-
-  const handleLogout = async() => {
-    try {
-      setLogoutLoading(true);
-      const { data } = await httpRequest.get("/user/logout");
-      toast.success(data.message);
-      setUser(null);
-      navigate("/");
-    } 
-    catch (error) {
-      clientCatchError(error);
-    }
-    finally{
-      setLogoutLoading(false);
-    }
-  };
 
   return (
     <div className="h-full">
@@ -79,15 +55,16 @@ const Sidebar = ({ isSideBarOpen, setIsSideBarOpen }: SidebarProps) => {
           `}
         >
         <nav className="grow space-y-2 overflow-y-auto">
-          {sideBarItems.map((item, i) => {
-            item.active = item.route === currentLocation;
+          {sideBarItems.map((item) => {
+            const isActive = item.route === currentLocation;
 
             return (
               <Link
-                key={i}
+                key={item.route}
                 to={`/${item.route}`}
+                aria-current={isActive ? "page" : undefined}
                 className={`flex items-center gap-3 rounded-xl p-3 text-sm font-medium transition-all whitespace-nowrap ${
-                  item.active
+                  isActive
                     ? "bg-[#EFEFFF] text-[#4F46E5]"
                     : "text-[#6B7280] hover:bg-gray-50"
                 }`}
@@ -103,8 +80,10 @@ const Sidebar = ({ isSideBarOpen, setIsSideBarOpen }: SidebarProps) => {
         </nav>
 
         <button
-          onClick={handleLogout}
-          className={`mt-4 flex items-center bg-indigo-600 p-3 text-lg font-medium text-white transition-all hover:bg-red-600 ${
+          onClick={logout}
+          disabled={logoutLoading}
+          aria-label="Logout"
+          className={`mt-4 flex items-center bg-indigo-600 p-3 text-lg font-medium text-white transition-all hover:bg-red-600 disabled:opacity-70 ${
             isSideBarOpen
               ? "justify-center gap-3 rounded-xl"
               : "justify-center rounded-xl"

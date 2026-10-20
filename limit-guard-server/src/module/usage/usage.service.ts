@@ -7,14 +7,26 @@ interface endpointInterface {
     latency: number;
 }
 
+const MAX_ENTRIES = 1000;
+const USAGE_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+
 export const usageData = async (userId: string, endpointData: endpointInterface) => {
-    await redis.rpush(`usage:${userId}`, JSON.stringify(endpointData));
+    const key = `usage:${userId}`;
+    await redis.rpush(key, JSON.stringify(endpointData));
+    await redis.ltrim(key, 0, MAX_ENTRIES - 1);
+    await redis.expire(key, USAGE_TTL_SECONDS);
 };
 
 export const getUsageData = async (userId: string) => {
-  const data = await redis.lrange(`usage:${userId}`, 0, -1);
+  const data = await redis.lrange(`usage:${userId}`, 0, MAX_ENTRIES - 1);
 
-  const parsedData = data.map((item) => JSON.parse(item));
+  const parsedData = data.flatMap((item) => {
+    try {
+      return [JSON.parse(item)];
+    } catch {
+      return [];
+    }
+  });
 
   return { data: parsedData };
 };

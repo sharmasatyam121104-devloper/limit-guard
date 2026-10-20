@@ -1,13 +1,15 @@
 import express from "express";
+import helmet from "helmet";
 const app = express()
 
 import cookieParser from "cookie-parser"
 import { corsOptions } from "./config/cors.config";
 
+app.use(corsOptions)
+app.use(helmet())
 app.use(express.json())
 app.use(express.urlencoded({extended: false}))
 app.use(cookieParser())
-app.use(corsOptions)
 
 
 

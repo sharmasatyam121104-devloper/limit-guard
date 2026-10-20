@@ -1,4 +1,4 @@
- export interface UserDataIntaerface {
+ export interface UserDataInterface {
   // Important Data (Required)
   _id: string;
   email: string;

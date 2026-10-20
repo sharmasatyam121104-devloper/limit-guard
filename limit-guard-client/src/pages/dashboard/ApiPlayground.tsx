@@ -10,12 +10,11 @@ const ApiPlayground = () => {
   const [endpoints, setEndpoint] = useState<PlayGroundApiListInterface[] | null>(null);
   const [selectedUrl, setSelectedUrl] = useState("/product");
   const [statsApiData, setStatsApiData] = useState<RateLimitStatusDataInterface| null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [response, setResponse] = useState<any>(null);
+  const [response, setResponse] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
   const [counter, setCounter] = useState(0);
   const [refreshLoading, setRefreshLoading] = useState(false);
-  const [pageDataLoading, setPageDataLoading] = useState(false);
+  const [pageDataLoading, setPageDataLoading] = useState(true);
 
 
   const handleCounter = ()=>{
@@ -25,55 +24,63 @@ const ApiPlayground = () => {
 
   
   useEffect(()=>{
+    let cancelled = false;
+
     const fetchPlayGroundApiLists = async()=>{
       try {
         setPageDataLoading(true);
         const {data} = await httpRequest.get("play-ground/api-list");
-        setEndpoint(data.routes);
+        if (!cancelled) setEndpoint(data.routes);
       } 
       catch (error) {
-        clientCatchError(error);
+        if (!cancelled) clientCatchError(error);
       }
       finally{
-        setPageDataLoading(false);
+        if (!cancelled) setPageDataLoading(false);
       }
     }
 
     fetchPlayGroundApiLists();
+
+    return () => {
+      cancelled = true;
+    };
   },[])
 
   useEffect(()=>{
+    let cancelled = false;
+
     const fetchRateLimitStatus = async()=>{
       try {
         setRefreshLoading(true);
         const {data} = await httpRequest.get('rate-limit');
-        setStatsApiData(data.data);
+        if (!cancelled) setStatsApiData(data.data);
       } 
       catch (error) {
-        clientCatchError(error);
+        if (!cancelled) clientCatchError(error);
       }
       finally{
-        setRefreshLoading(false);
+        if (!cancelled) setRefreshLoading(false);
       }
     }
 
     fetchRateLimitStatus();
+
+    return () => {
+      cancelled = true;
+    };
   },[counter])
 
-  // console.log(statsApiData);
-
   const stats = [
-    { label: "Status", value: statsApiData?.status || "loading..", icon: Activity, color: statsApiData?.status === "success" ? "text-emerald-500" : "text-green-500" },
-    { label: "Rate Limit", value: statsApiData?.rateLimit || "loading..", icon: ShieldAlert, color: "text-indigo-500" },
+    { label: "Status", value: statsApiData?.status ?? "loading..", icon: Activity, color: statsApiData?.status === "Blocked" ? "text-red-500" : "text-green-500" },
+    { label: "Rate Limit", value: statsApiData?.rateLimit ?? "loading..", icon: ShieldAlert, color: "text-indigo-500" },
     {
       label: "Remaining",
-      value:
-        statsApiData?.remainingRequests ??
-        (statsApiData?.usedRequests === 5 ? "0" : "loading"),
+      value: statsApiData?.remainingRequests ?? "loading..",
       icon: Inbox,
       color: "text-blue-500"
     },
-    { label: "Reset In", value: statsApiData?.windowReset   || "loading..", icon: Clock, color: "text-orange-500" },
+    { label: "Reset In", value: statsApiData?.windowReset ?? "loading..", icon: Clock, color: "text-orange-500" },
   ];
 
   const fetchPlayGroundApiData = async () => {
@@ -115,10 +122,6 @@ const ApiPlayground = () => {
           />
 
           <span>Refresh</span>
-
-          <span className="text-xs text-gray-400">
-            {/* {refreshTimer}s */}
-          </span>
         </button>
       </div>
 
@@ -148,6 +151,7 @@ const ApiPlayground = () => {
               <select 
                 value={selectedUrl}
                 onChange={(e) => setSelectedUrl(e.target.value)}
+                aria-label="Select endpoint"
                 className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-700 outline-none focus:border-indigo-500"
               >
                 {endpoints?.map((ep:PlayGroundApiListInterface) => (
@@ -159,9 +163,9 @@ const ApiPlayground = () => {
             <button 
               onClick={fetchPlayGroundApiData}
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl transition"
+              className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl transition disabled:opacity-60"
             >
-              {refreshLoading ? <RefreshCw className="animate-spin" size={18} /> : <Play size={18} />}
+              {loading ? <RefreshCw className="animate-spin" size={18} /> : <Play size={18} />}
               {loading ? "Sending..." : "Send Request"}
             </button>
           </div>

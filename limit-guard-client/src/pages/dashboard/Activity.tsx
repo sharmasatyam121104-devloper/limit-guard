@@ -3,13 +3,12 @@ import { useEffect, useState } from "react";
 import type { ActivityLogDataItem } from "../../interfaces/activities.interface";
 import clientCatchError from "../../utils/clientCatchError";
 import httpRequest from "../../utils/httpRequest";
-import moment from "moment"
+import dayjs from "../../utils/time";
 import ActivityLogsSkeleton from "../../components/skeletons/ActivityLogsSkeleton";
 
 const Activity = () => {
-  // Dummy Activity Data
   const [activityData, setActivityData] = useState<ActivityLogDataItem[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
 
 
   const getStatusIcon = (status: string) => {
@@ -24,21 +23,27 @@ const Activity = () => {
 
   
   useEffect(()=>{
+    let cancelled = false;
+
     const fetchActivityData = async()=>{
       try {
         setLoading(true)
         const {data} = await httpRequest.get('/activity/recent')
-        setActivityData(data.data)
+        if (!cancelled) setActivityData(data.data)
       } 
       catch (error) {
-       return clientCatchError(error) 
+        if (!cancelled) clientCatchError(error)
       }
       finally{
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
     fetchActivityData()
+
+    return () => {
+      cancelled = true;
+    };
   },[])
 
   if(loading) return <ActivityLogsSkeleton/>
@@ -57,15 +62,20 @@ const Activity = () => {
         </div>
 
         <div className="divide-y divide-gray-100">
+          {activityData.length === 0 && (
+            <p className="p-6 text-sm text-gray-500 text-center">
+              No activity recorded yet.
+            </p>
+          )}
           {activityData.map((act, index: number) => (
-            <div key={index} className="p-4 md:p-6 flex items-center justify-between hover:bg-gray-50 transition">
+            <div key={act._id ?? index} className="p-4 md:p-6 flex items-center justify-between hover:bg-gray-50 transition">
               <div className="flex items-center gap-4">
                 <div className="bg-gray-100 p-2 rounded-full">
                   {getStatusIcon(act.status)}
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-gray-800">{act.type}: /{act.message.split('/').pop()}</p>
-                  <p className="text-xs text-gray-400">{moment(act.createdAt).startOf('hour').fromNow()}</p>
+                  <p className="text-xs text-gray-400">{dayjs(act.createdAt).startOf('hour').fromNow()}</p>
                 </div>
               </div>
               

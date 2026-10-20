@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useAuthStore } from "../store/authStore";
+import { navigateTo } from "./navigation";
 
 const API_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -7,6 +8,26 @@ const httpRequest = axios.create({
   baseURL: API_URL,
   withCredentials: true,
 });
+
+// Single-flight refresh: concurrent 401s share one rotate_token call so
+// rotating refresh tokens are not invalidated by parallel requests.
+let refreshTokenPromise: Promise<unknown> | null = null;
+
+const refreshAccessToken = () => {
+  if (!refreshTokenPromise) {
+    refreshTokenPromise = httpRequest
+      .get("/user/rotate_token")
+      .finally(() => {
+        refreshTokenPromise = null;
+      });
+  }
+  return refreshTokenPromise;
+};
+
+const forceLogout = () => {
+  useAuthStore.getState().setUser(null);
+  navigateTo("/login");
+};
 
 httpRequest.interceptors.response.use(
   (response) => response,
@@ -19,10 +40,7 @@ httpRequest.interceptors.response.use(
 
     // Access token missing
     if (status === 401 && errorCode === "AUTH_TOKEN_MISSING") {
-      useAuthStore.getState().setUser(null);
-
-      window.location.href = "/login";
-
+      forceLogout();
       return Promise.reject(error);
     }
 
@@ -36,15 +54,13 @@ httpRequest.interceptors.response.use(
 
       try {
         // Refresh token HTTP-only cookie automatically jayegi
-        await httpRequest.get("/user/rotate_token");
+        await refreshAccessToken();
 
         // New access token ke baad original request retry
         return httpRequest(originalRequest);
       } catch (refreshError) {
         // Refresh token bhi invalid/expired
-        useAuthStore.getState().setUser(null);
-
-        window.location.href = "/login";
+        forceLogout();
 
         return Promise.reject(refreshError);
       }

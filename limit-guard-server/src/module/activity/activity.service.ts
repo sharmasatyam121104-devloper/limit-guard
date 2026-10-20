@@ -18,10 +18,16 @@ export const logActivity = async(payload: activityDto)=>{
 }
 
 export const getRecentActivity = async(userId: string)=>{
-    let data = await redis.lrange(`activity:${userId}`, 0, 9)
-    if(!data){
+    const data = await redis.lrange(`activity:${userId}`, 0, 9)
+    if(!data || data.length === 0){
         throw createError(404, "Any Activity Not Found.")
     }
-    data = data.map((items)=>JSON.parse(items))
-    return {data}
+    const parsed = data.flatMap((items)=>{
+        try {
+            return [JSON.parse(items)]
+        } catch {
+            return []
+        }
+    })
+    return {data: parsed}
 }

@@ -3,19 +3,19 @@ import { z } from 'zod'
 export const signupDtoSchema = z.object({
     fullname: z.string().min(1, "fullname is required."),
     email: z.email("Enter a valid email."),
-    password: z.string().min(6, "Password is required and its length will ateleast 6 char")
+    password: z.string().min(8, "Password must be at least 8 characters long").max(72, "Password must not exceed 72 characters")
 }).strict()
 
 export const loginDtoSchema = z.object({
     email: z.email("Enter a valid email"),
-    password: z.string().min(6, "Password is required and its length will ateleast 6 char")
+    password: z.string().min(1, "Password is required")
 }).strict()
 
 export const updateProfileDtoSchema = z.preprocess(
   (value) => value ?? {},
   z.object({
-    fullname: z.string().optional(),
-    profile_image_url: z.string().optional(),
+    fullname: z.string().min(1, "fullname cannot be empty").optional(),
+    profile_image_url: z.url("profile_image_url must be a valid URL").optional(),
   })
   .strict()
   .refine(

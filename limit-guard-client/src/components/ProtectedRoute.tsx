@@ -13,34 +13,43 @@ const ProtectedRoute = () => {
     setLoading,
   } = useAuthStore();
 
-    const getMyData = async () => {
-        setLoading(true);
-
-        try {
-            const { data } = await httpRequest.get("/user/getMe");
-
-            setUser(data);
-        } 
-        catch (error) {
-            setUser(null);
-
-            if (error instanceof Error) {
-            clientCatchError(error);
-            }
-        } 
-        finally {
-            setLoading(false);
-        }
-    };
-
     useEffect(() => {
-        if (!user) {
-            getMyData();
-        } 
-        else {
-            setLoading(false);
-        }
-    }, []);
+        let cancelled = false;
+
+        const verifySession = async () => {
+            // Always validate against the server — a persisted localStorage
+            // user must never be trusted on its own.
+            setLoading(true);
+
+            try {
+                const { data } = await httpRequest.get("/user/getMe");
+
+                if (!cancelled) {
+                    setUser(data?.data ?? null);
+                }
+            }
+            catch (error) {
+                if (!cancelled) {
+                    setUser(null);
+
+                    if (error instanceof Error) {
+                        clientCatchError(error);
+                    }
+                }
+            }
+            finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        verifySession();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [setUser, setLoading]);
 
     if (isLoading) {
         return <LoadingPage/>;

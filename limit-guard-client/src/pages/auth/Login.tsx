@@ -13,13 +13,14 @@ import {
   PlaySquare,
   ShieldUser
 } from 'lucide-react';
-import { FcGoogle } from 'react-icons/fc';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import clientCatchError from '../../utils/clientCatchError';
 import httpRequest from '../../utils/httpRequest';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -32,6 +33,7 @@ const Login: React.FC = () => {
     const inputData = Object.fromEntries(formData.entries());
     
     if(!inputData.email || !inputData.password) return toast.error("Please fill in all the fields.");
+    if(!EMAIL_PATTERN.test(String(inputData.email))) return toast.error("Please enter a valid email address.");
 
     try {
       setLoading(true);
@@ -62,7 +64,7 @@ const Login: React.FC = () => {
           </div>
           <h1 className="text-3xl font-bold mb-6 leading-tight">Master Your API Traffic</h1>
           <p className="mb-10 text-indigo-100">
-            Login to access the LimitGuard playground. Test your endpoints against 
+            Login to access the Limit Guard playground. Test your endpoints against 
             custom rate limits and analyze real-time request behavior.
           </p>
           
@@ -95,47 +97,50 @@ const Login: React.FC = () => {
         <div className="p-12 w-full md:w-7/12 flex flex-col justify-center">
           <div className="flex justify-end mb-8 text-sm">
             <span className="text-gray-600">Don't have an account? </span>
-            <a href="/signup" className="ml-1 text-[#4F46E5] hover:underline font-semibold">Sign up</a>
+            <Link to="/signup" className="ml-1 text-[#4F46E5] hover:underline font-semibold">Sign up</Link>
           </div>
 
           <h2 className="text-2xl font-bold mb-2 text-gray-900">Welcome Back</h2>
-          <p className="text-gray-500 mb-8">Login to your adesGoaurd account</p>
+          <p className="text-gray-500 mb-8">Login to your Limit Guard account</p>
 
           <form className="space-y-4" onSubmit={handleLogin}>
             <div className="relative">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+              <label htmlFor="login-email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-2.5 text-gray-400" size={18} />
-                <input type="email" name="email" placeholder="Enter your email" className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" />
+                <input
+                  id="login-email"
+                  type="email"
+                  name="email"
+                  required
+                  autoComplete="email"
+                  placeholder="Enter your email"
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
               </div>
             </div>
             
             <div className="relative">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+              <label htmlFor="login-password" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-2.5 text-gray-400" size={18} />
-                <input name="password" type="password" placeholder="Enter your password" className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" />
-              </div>
-              <div className="text-right mt-2">
-                <Link to="/forgot-password" className="text-sm text-indigo-600 hover:underline">Forgot password?</Link>
+                <input
+                  id="login-password"
+                  name="password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
               </div>
             </div>
 
-            <button disabled={loading} className="w-full flex justify-center items-center gap-1 bg-[#4F46E5] text-white py-2.5 rounded-lg font-semibold hover:bg-indigo-700 transition">
+            <button disabled={loading} className="w-full flex justify-center items-center gap-1 bg-[#4F46E5] text-white py-2.5 rounded-lg font-semibold hover:bg-indigo-700 transition disabled:opacity-60">
               <ShieldUser/>
               {loading ? "Logging in..." : "Login"}
             </button>
           </form>
-
-          <div className="relative my-6 text-center text-gray-400 text-sm">
-            <span className="bg-white px-2">or</span>
-            <div className="absolute top-1/2 left-0 w-full border-t border-gray-200 -z-10"></div>
-          </div>
-
-          <button disabled={loading} className="w-full border border-gray-300 py-2.5 rounded-lg flex items-center justify-center gap-2 hover:bg-gray-50 transition">
-            <FcGoogle size={24}/>
-            <span>Continue with Google</span>
-          </button>
 
           <div className="flex justify-between mt-12 text-center text-gray-600 gap-4">
             <div className="flex flex-col items-center gap-1">
@@ -158,7 +163,7 @@ const Login: React.FC = () => {
 
       </div>
       
-      <p className="mt-8 text-sm text-gray-500">© 2026 LimitGuard. All rights reserved.</p>
+      <p className="mt-8 text-sm text-gray-500">© 2026 Limit Guard. All rights reserved.</p>
     </div>
   );
 };

@@ -19,11 +19,16 @@ const userSchema = new Schema<UserInterface>({
     password: {
         type: String,
         required: true,
-        minlength: [6, 'Password kam se kam 8 characters ka hona chahiye'],
+        minlength: [8, 'Password must be at least 8 characters long'],
+        maxlength: [72, 'Password must not exceed 72 characters'],
     },
     refresh_token: {
         type: String,
         default: null,
+    },
+    refresh_issued_at: {
+        type: Date,
+        default: null
     },
     last_login: {
         type: Date,  

@@ -1,11 +1,9 @@
 import { Bell, ChevronDown, LogOut, PanelLeft, User } from "lucide-react";
 import Logo from "../../components/common/Logo";
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
-import httpRequest from "../../utils/httpRequest";
-import { toast } from "sonner";
-import clientCatchError from "../../utils/clientCatchError";
+import { useLogout } from "../../hooks/useLogout";
 
 interface HeaderProps {
   isSideBarOpen: boolean;
@@ -14,25 +12,34 @@ interface HeaderProps {
 
 const Header = ({ isSideBarOpen, setIsSideBarOpen }: HeaderProps) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [logoutLoading, setLogoutLoading] = useState(false);
-  const { user,  setUser } = useAuthStore();
-  const navigate = useNavigate();
+  const { logout, logoutLoading } = useLogout();
+  const { user } = useAuthStore();
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const handleLogout = async() => {
-    try {
-      setLogoutLoading(true);
-      const { data } = await httpRequest.get("/user/logout");
-      toast.success(data.message);
-      setUser(null);
-      navigate("/");
-    } 
-    catch (error) {
-      clientCatchError(error);
-    }
-    finally{
-      setLogoutLoading(false);
-    }
-  };
+  // Close dropdown on outside click
+  useEffect(() => {
+    if (!isDropdownOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsDropdownOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsDropdownOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isDropdownOpen]);
 
   return (
     <div
@@ -47,6 +54,8 @@ const Header = ({ isSideBarOpen, setIsSideBarOpen }: HeaderProps) => {
 
         <button
           onClick={() => setIsSideBarOpen(!isSideBarOpen)}
+          aria-label={isSideBarOpen ? "Close sidebar" : "Open sidebar"}
+          aria-expanded={isSideBarOpen}
           className="cursor-pointer rounded-md p-1 hover:bg-white/10 transition"
         >
           <PanelLeft className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
@@ -54,13 +63,19 @@ const Header = ({ isSideBarOpen, setIsSideBarOpen }: HeaderProps) => {
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
-        <Link to="/notification" className="rounded-full p-2 hover:bg-white/10 transition">
+        <Link
+          to="/notification"
+          aria-label="Notifications"
+          className="rounded-full p-2 hover:bg-white/10 transition"
+        >
           <Bell className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
         </Link>
 
-        <div className="relative">
+        <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setIsDropdownOpen((prev) => !prev)}
+            aria-label="Account menu"
+            aria-expanded={isDropdownOpen}
             className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-2 py-1 hover:shadow-md transition"
           >
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white">
@@ -91,12 +106,20 @@ const Header = ({ isSideBarOpen, setIsSideBarOpen }: HeaderProps) => {
                 </p>
               </div>
 
-              <Link to={'/profile'} className="flex w-full items-center gap-3 px-4 py-3 text-sm transition hover:bg-gray-50">
+              <Link
+                to={'/profile'}
+                onClick={() => setIsDropdownOpen(false)}
+                className="flex w-full items-center gap-3 px-4 py-3 text-sm transition hover:bg-gray-50"
+              >
                 <User className="h-4 w-4 text-gray-500" />
                 Profile
               </Link>
 
-              <button  onClick={handleLogout} className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-600 transition hover:bg-red-50">
+              <button
+                onClick={logout}
+                disabled={logoutLoading}
+                className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-600 transition hover:bg-red-50 disabled:opacity-60"
+              >
                 <LogOut className="h-4 w-4"/>
                 {logoutLoading ? "Logging out..." : "Logout"}
               </button>

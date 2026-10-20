@@ -5,6 +5,7 @@ export interface UserInterface {
     fullname: string;
     password: string;
     refresh_token?: string;
+    refresh_issued_at?: Date;
     last_login?: Date;
     profile_image_url?: string;
     auth_provider?: "google" | "local",

@@ -14,11 +14,13 @@ import clientCatchError from "../../utils/clientCatchError";
 import type { RateLimitStatusDataInterface } from "../../interfaces/rateLimit.interface";
 import { Link } from "react-router-dom";
 import type { ActivityLogDataItem } from "../../interfaces/activities.interface";
-import moment from "moment";
-import type { UsageDataItem } from "../../interfaces/usage.interafce";
+import dayjs from "../../utils/time";
+import type { UsageDataItem } from "../../interfaces/usage.interface";
+import { useAuthStore } from "../../store/authStore";
 
 const Dashboard = () => {
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const { user } = useAuthStore();
 
   const [liveStatusData, setLiveStatusData] = useState<RateLimitStatusDataInterface| null>(null);
   const [recentActivityData, setRecentActivityData] = useState<ActivityLogDataItem[]>([]);
@@ -26,10 +28,10 @@ const Dashboard = () => {
 
 
   const liveStatus = {
-    status: liveStatusData?.status || "loading..",
-    rateLimit: liveStatusData?.rateLimit || "loading..",
-    remaining: liveStatusData?.remainingRequests || "loading..",
-    resetIn: liveStatusData?.windowReset || "loading..",
+    status: liveStatusData?.status ?? "loading..",
+    rateLimit: liveStatusData?.rateLimit ?? "loading..",
+    remaining: liveStatusData?.remainingRequests ?? "loading..",
+    resetIn: liveStatusData?.windowReset ?? "loading..",
   };
   
   const recentActivity = useMemo(() => {
@@ -70,29 +72,50 @@ const Dashboard = () => {
   }, [usageData]);
 
   useEffect(() => {
+  let cancelled = false;
+
   const fetchDashboardData = async () => {
       try {
         setLoading(true);
 
-        const [rateLimitResponse, recentActivityResponse, usageResponse] = await Promise.all([
-          httpRequest.get("/rate-limit"),
-          httpRequest.get("/activity/recent"),
-          httpRequest.get("/usage")
-        ]);
+        // allSettled: ek endpoint fail ho to baaki cards phir bhi load hon
+        const [rateLimitResult, recentActivityResult, usageResult] =
+          await Promise.allSettled([
+            httpRequest.get("/rate-limit"),
+            httpRequest.get("/activity/recent"),
+            httpRequest.get("/usage"),
+          ]);
 
-        setLiveStatusData(rateLimitResponse.data.data);
-        setRecentActivityData(recentActivityResponse.data.data);
-        setUsageData(usageResponse.data.data);
+        if (cancelled) return;
 
-        console.log("usageResponse", recentActivityResponse.data.data);
+        if (rateLimitResult.status === "fulfilled") {
+          setLiveStatusData(rateLimitResult.value.data.data);
+        }
+        if (recentActivityResult.status === "fulfilled") {
+          setRecentActivityData(recentActivityResult.value.data.data);
+        }
+        if (usageResult.status === "fulfilled") {
+          setUsageData(usageResult.value.data.data);
+        }
+
+        const failed = [rateLimitResult, recentActivityResult, usageResult].find(
+          (result) => result.status === "rejected"
+        );
+        if (failed && failed.status === "rejected") {
+          clientCatchError(failed.reason);
+        }
       } catch (error) {
-        clientCatchError(error);
+        if (!cancelled) clientCatchError(error);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchDashboardData();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   if(loading){
@@ -103,7 +126,7 @@ const Dashboard = () => {
       <header className="mb-6 sm:mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-[#111827]">
-            Hello, Satyam 👋
+            Hello, {user?.fullname?.split(" ")[0] ?? "there"} 👋
           </h1>
           <p className="text-sm sm:text-base text-[#6B7280]">
             Here's what's happening with your API usage today.
@@ -122,10 +145,16 @@ const Dashboard = () => {
 
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-4">
-              <span className="text-[#6B7280]">{liveStatus.status}</span>
+              <span className="text-[#6B7280]">Status</span>
 
-              <span className="rounded bg-[#DCFCE7] px-2 py-0.5 text-xs font-bold text-[#166534]">
-                Active
+              <span
+                className={`rounded px-2 py-0.5 text-xs font-bold ${
+                  liveStatusData?.status === "Blocked"
+                    ? "bg-[#FEE2E2] text-[#991B1B]"
+                    : "bg-[#DCFCE7] text-[#166534]"
+                }`}
+              >
+                {liveStatus.status}
               </span>
             </div>
 
@@ -189,6 +218,7 @@ const Dashboard = () => {
           <div className="space-y-3">
             {["/products", "/students", "/employees", "/movies", "/books"].map((path) => (
               <Link
+                key={path}
                 to={"/playground"}
                 className="flex items-center justify-between gap-3 rounded-lg border border-[#E5E7EB] p-3 transition-all hover:border-[#4F46E5] cursor-pointer"
               >
@@ -216,12 +246,12 @@ const Dashboard = () => {
 
                 return (
                   <div
-                    key={i}
+                    key={act._id ?? i}
                     className="flex items-center gap-3 rounded-lg border border-gray-100 bg-gray-50/50 p-3 transition-colors hover:bg-gray-50 sm:gap-4"
                   >
                     {/* Time */}
                     <div className="w-16 shrink-0 text-xs text-gray-500 sm:w-20">
-                      {moment(act.createdAt).fromNow()}
+                      {dayjs(act.createdAt).fromNow()}
                     </div>
 
                     {/* Activity */}
@@ -288,13 +318,13 @@ const Dashboard = () => {
           <div className="flex flex-col gap-3 text-sm text-[#6B7280] sm:flex-row sm:flex-wrap sm:gap-6">
 
             <span className="flex items-center gap-2">
-              <div className="h-2 w-2 rounded-full bg-[#22C55E]" />
-              Redis Status : Connected
+              <div className={`h-2 w-2 rounded-full ${liveStatusData ? "bg-[#22C55E]" : "bg-[#F59E0B]"}`} />
+              Server Status : {liveStatusData ? "Connected" : "Connecting..."}
             </span>
 
             <span className="flex items-center gap-2">
-              <div className="h-2 w-2 rounded-full bg-[#22C55E]" />
-              Socket Status : Connected
+              <div className={`h-2 w-2 rounded-full ${liveStatusData ? "bg-[#22C55E]" : "bg-[#F59E0B]"}`} />
+              Redis Status : {liveStatusData ? "Connected" : "Connecting..."}
             </span>
           </div>
         </div>

@@ -6,34 +6,35 @@ import type { RateLimitStatusDataInterface } from "../../interfaces/rateLimit.in
 
 const RateLimit = () => {
 
-  // const [counter, setCounter] = useState(0);
   const [liveStatusData, setLiveStatusData] = useState<RateLimitStatusDataInterface| null>(null);
 
 
   const liveStatus = {
-    status: liveStatusData?.status || "loading..",
-    rateLimit: liveStatusData?.rateLimit || "loading..",
-    remaining: liveStatusData?.remainingRequests || "loading..",
-    resetIn: liveStatusData?.windowReset || "loading..",
+    status: liveStatusData?.status ?? "loading..",
+    rateLimit: liveStatusData?.rateLimit ?? "loading..",
+    remaining: liveStatusData?.remainingRequests ?? "loading..",
+    resetIn: liveStatusData?.windowReset ?? "loading..",
   };
 
 
   useEffect(()=>{
+    let cancelled = false;
+
     const fetchRateLimitStatus = async()=>{
       try {
-        // setRefreshLoading(true);
         const {data} = await httpRequest.get('/rate-limit');
-        setLiveStatusData(data.data);
+        if (!cancelled) setLiveStatusData(data.data);
       } 
       catch (error) {
-        clientCatchError(error);
-      }
-      finally{
-        // setRefreshLoading(false);
+        if (!cancelled) clientCatchError(error);
       }
     }
 
     fetchRateLimitStatus();
+
+    return () => {
+      cancelled = true;
+    };
   },[])
 
   return (
@@ -44,7 +45,7 @@ const RateLimit = () => {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-col gap-1">
           <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Status</span>
-          <div className="flex items-center gap-2 text-green-600 font-bold">
+          <div className={`flex items-center gap-2 font-bold ${liveStatusData?.status === "Blocked" ? "text-red-600" : "text-green-600"}`}>
             <Activity size={16} /> {liveStatus.status}
           </div>
         </div>
@@ -72,7 +73,7 @@ const RateLimit = () => {
       </div>
 
       {/* Warning section agar limit khatam hone wali ho */}
-      {Number(liveStatus.remaining) < 3 && (
+      {liveStatusData !== null && liveStatusData.remainingRequests < 3 && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-2xl flex items-center gap-3">
           <AlertTriangle size={20} />
           <p className="text-sm font-medium">You are running low on requests. Please wait for the window reset.</p>

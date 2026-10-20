@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express"
+import { ZodType } from "zod"
 
-const dtoMiddleware = (schema: any)=>(req: Request, res: Response, next: NextFunction)=>{
+const dtoMiddleware = (schema: ZodType)=>(req: Request, res: Response, next: NextFunction)=>{
     const result = schema.safeParse(req.body)
    
     if(!result.success) {

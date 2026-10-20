@@ -1,13 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { UserDataIntaerface } from "../interfaces/user.interace";
+import type { UserDataInterface } from "../interfaces/user.interface";
 
 interface AuthState {
-  user: UserDataIntaerface | null;
-  isAuthenticated: boolean;
+  user: UserDataInterface | null;
   isLoading: boolean;
 
-  setUser: (user: Partial<UserDataIntaerface> | null) => void;
+  setUser: (user: Partial<UserDataInterface> | null) => void;
   setLoading: (value: boolean) => void;
 }
 
@@ -15,15 +14,13 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       user: null,
-      isAuthenticated: false,
-      isLoading: true,
+      isLoading: false,
 
     setUser: (userData) =>
       set((state) => {
         if (userData === null) {
           return {
             user: null,
-            isAuthenticated: false,
           };
         }
 
@@ -31,8 +28,7 @@ export const useAuthStore = create<AuthState>()(
           user: {
             ...state.user,
             ...userData,
-          } as UserDataIntaerface,
-          isAuthenticated: true,
+          } as UserDataInterface,
         };
       }),
 
@@ -43,6 +39,9 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: "auth-storage",
+      // isLoading must NOT persist — otherwise a fresh visit to /login
+      // gets stuck on the loading screen forever.
+      partialize: (state) => ({ user: state.user }),
     }
   )
 );

@@ -7,13 +7,18 @@ export const usageLogger = (
   res: Response,
   next: NextFunction
 ) => {
-  const startTime = res.locals.requestStartTime;
+  const startTime = res.locals.requestStartTime ?? Date.now();
+  if (!res.locals.requestStartTime) {
+    res.locals.requestStartTime = startTime;
+  }
 
   res.on("finish", async () => {
     try {
+      if (!req.userId) return;
+
       const latency = Date.now() - startTime;
 
-      await usageData(req.userId!, {
+      await usageData(req.userId, {
         endpointName: req.originalUrl,
         status: res.statusCode >= 400 ? "Failed" : "Success",
         statusCode: res.statusCode,

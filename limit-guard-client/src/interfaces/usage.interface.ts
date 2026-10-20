@@ -1,6 +1,6 @@
 export interface UsageDataItem {
   endpointName: string;
-  status: 'Success' | 'Failed' | string;
+  status: 'Success' | 'Failed';
   statusCode: number;
   latency: number | null;
 }

@@ -6,7 +6,7 @@ import redis from "../config/redis.config";
 
 
 interface AuthPayload extends JwtPayload {
-  userId: string;
+  id: string;
   email: string;
   role: string;
 }
@@ -34,12 +34,21 @@ const authMiddleware = asyncHandler (async(req: SessionInterface, res: Response,
         });
     }
 
-    const decoded = jwt.verify(
-        access_token,
-        process.env.ACCESS_SECRET!
-    ) as AuthPayload;
+    let decoded: AuthPayload;
+    try {
+        decoded = jwt.verify(
+            access_token,
+            process.env.ACCESS_SECRET!
+        ) as AuthPayload;
+    } catch {
+        return res.status(401).json({
+            "success": false,
+            "code": "AUTH_TOKEN_INVALID",
+            "message": "Invalid access token"
+        });
+    }
 
-    if(!decoded){
+    if(!decoded?.id){
         return res.status(401).json({
             "success": false,
             "code": "AUTH_TOKEN_INVALID",

@@ -1,27 +1,28 @@
-import dotenv from "dotenv"
-dotenv.config()
+import dotenv from "dotenv";
+dotenv.config();
 
-import Redis from "ioredis";
+import { Redis } from "@upstash/redis";
 
-const url = process.env.REDIS_URL
-if(!url){
-    throw new Error("Redis url not found")
+const url = process.env.UPSTASH_REDIS_REST_URL;
+const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+if (!url || !token) {
+  throw new Error("Upstash Redis URL or token not found");
 }
 
-const redis = new Redis(process.env.REDIS_URL as string, {
-  retryStrategy(times) {
-    const delay = Math.min(times * 50, 2000);
-    return delay;
-  },
-  maxRetriesPerRequest: 3,
+const redis = new Redis({
+  url,
+  token,
 });
 
-redis.on("connect", () => console.log("Redis Connected"));
-redis.on("error", (error: unknown) => {
-    if(error instanceof Error){
-        console.log(error);
-        process.exit(1);
-    }
-});
+// Connection check
+redis.ping()
+  .then((result) => {
+    console.log("[Redis] Connected");
+    console.log("[Redis] Ping result:", result);
+  })
+  .catch((error: unknown) => {
+    console.error("[Redis] Connection failed:", error);
+  });
 
 export default redis;

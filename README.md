@@ -108,12 +108,12 @@ This provides a more accurate rolling-window limit than a simple fixed-window co
 
 The rate limiter uses:
 
-* `ZREMRANGEBYSCORE` — remove expired requests
-* `ZCARD` — count requests inside the current window
-* `ZADD` — store the current request
-* `EXPIRE` — automatically clean up inactive keys
-* `TTL` — calculate remaining reset time
-
+* A single **Lua script (`EVAL`) so prune → count → add happen atomically; concurrent requests cannot bypass the limit
+* ZREMRANGEBYSCORE — remove expired requests
+* ZCARD — count requests inside the current window
+* ZADD — store the current request
+* EXPIRE — automatically clean up inactive keys
+* Oldest score — calculate the real window reset time
 Example Redis key:
 
 ```text
@@ -628,15 +628,18 @@ npm install
 Create a `.env` file:
 
 ```env
-PORT=8000
+PORT=8080
 
-MONGO_URI=your_mongodb_connection_string
+DB_URL=mongodb://127.0.0.1:27017
+DB_NAME=limit-guard
 
 REDIS_URL=your_redis_connection_string
 
 ACCESS_SECRET=your_access_token_secret
 
-REFRESH_SECRET=your_refresh_token_secret
+# milliseconds (used for cookie maxAge)
+ACCESS_TOKEN_EXPIRES=900000
+REFRESH_TOKEN_EXPIRES=604800000
 
 CLIENT_URL=http://localhost:5173
 ```
@@ -671,7 +674,7 @@ npm install
 Create a `.env` file:
 
 ```env
-VITE_SERVER_URL=http://localhost:8000
+VITE_SERVER_URL=http://localhost:8080
 ```
 
 Run the frontend:
@@ -796,7 +799,6 @@ The current implementation is intentionally focused on understanding the core ra
 * Role-based rate limits
 * Token Bucket algorithm
 * Leaky Bucket algorithm
-* Redis Lua scripts for atomic rate-limit operations
 * Distributed rate limiting across multiple server instances
 * Real-time traffic charts
 * WebSocket-based live monitoring
