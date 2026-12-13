@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 
 import PublicRoutes from "../components/PublicRoutes";
@@ -19,22 +19,29 @@ const RateLimit = lazy(() => import("../pages/dashboard/RateLimit"));
 const Activity = lazy(() => import("../pages/dashboard/Activity"));
 const Notification = lazy(() => import("../pages/dashboard/Notification"));
 
+// Keep the Suspense boundary INSIDE the router tree. LoadingPage renders
+// Logo -> <Link>, which needs router context; mounting it outside
+// <RouterProvider> crashes with "basename of useContext(...) is null".
+const withSuspense = (element: ReactNode) => (
+  <Suspense fallback={<LoadingPage />}>{element}</Suspense>
+);
+
 const router = createBrowserRouter([
   {
     element: <PublicRoutes />,
     children: [
       {
         path: "/login",
-        element: <Login />,
+        element: withSuspense(<Login />),
       },
       {
         path: "/signup",
-        element: <Signup />,
+        element: withSuspense(<Signup />),
       },
     ],
   },
   {
-    element: <ProtectedRoute/>,
+    element: <ProtectedRoute />,
     children: [
       {
         path: "/",
@@ -42,41 +49,39 @@ const router = createBrowserRouter([
         children: [
           {
             index: true,
-            element: <Dashboard />,
+            element: withSuspense(<Dashboard />),
           },
           {
-            path: '/profile',
-            element: <Profile/>
+            path: "/profile",
+            element: withSuspense(<Profile />),
           },
           {
-            path: '/playground',
-            element: <ApiPlayground/>
+            path: "/playground",
+            element: withSuspense(<ApiPlayground />),
           },
           {
-            path: '/usage',
-            element: <Usage/>
+            path: "/usage",
+            element: withSuspense(<Usage />),
           },
           {
-            path: '/rate-limit',
-            element: <RateLimit/>
+            path: "/rate-limit",
+            element: withSuspense(<RateLimit />),
           },
           {
-            path: '/activity',
-            element: <Activity/>
+            path: "/activity",
+            element: withSuspense(<Activity />),
           },
           {
             path: "/notification",
-            element: <Notification />,
-          }
-
-        ]
-    }
+            element: withSuspense(<Notification />),
+          },
+        ],
+      },
     ],
-  }
-,
+  },
   {
     path: "*",
-    element: <NotFound />,
+    element: withSuspense(<NotFound />),
   },
 ]);
 
@@ -84,11 +89,7 @@ const router = createBrowserRouter([
 setRouter(router);
 
 const AppRouter = () => {
-  return (
-    <Suspense fallback={<LoadingPage />}>
-      <RouterProvider router={router} />
-    </Suspense>
-  );
+  return <RouterProvider router={router} />;
 };
 
 export default AppRouter;
