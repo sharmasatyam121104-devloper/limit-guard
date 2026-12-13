@@ -9,7 +9,9 @@ services:
     # Optional: change to singapore / oregon / ohio / frankfurt / virginia
     # region: singapore
     rootDir: limit-guard-server
-    buildCommand: npm install && npm run build
+    # --include=dev is required: with NODE_ENV=production npm skips
+    # devDependencies, but tsc and @types/node are needed to build.
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /health
     autoDeploy: true
