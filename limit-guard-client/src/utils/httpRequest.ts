@@ -7,6 +7,9 @@ const API_URL = import.meta.env.VITE_SERVER_URL;
 const httpRequest = axios.create({
   baseURL: API_URL,
   withCredentials: true,
+  // Generous timeout so a sleeping Render instance can cold-start, but a
+  // truly stalled request cannot hang the UI forever.
+  timeout: 30000,
 });
 
 // Single-flight refresh: concurrent 401s share one rotate_token call so
@@ -25,7 +28,11 @@ const refreshAccessToken = () => {
 };
 
 const forceLogout = () => {
-  useAuthStore.getState().setUser(null);
+  const { setUser, setLoading } = useAuthStore.getState();
+  setUser(null);
+  // Clear the global loading flag too: if a route guard unmounts mid-request
+  // this prevents every other guard from being stuck on the loading screen.
+  setLoading(false);
   navigateTo("/login");
 };
 
@@ -48,21 +55,34 @@ httpRequest.interceptors.response.use(
     if (
       status === 401 &&
       errorCode === "AUTH_TOKEN_INVALID" &&
-      !originalRequest?._retry
+      originalRequest &&
+      !originalRequest._retry
     ) {
       originalRequest._retry = true;
 
       try {
-        // Refresh token HTTP-only cookie automatically jayegi
         await refreshAccessToken();
+      } catch {
+        // Refresh may have failed because ANOTHER tab rotated the shared
+        // refresh cookie first. Give the browser a moment to apply the new
+        // cookies, then retry the original request with them before giving up.
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
 
-        // New access token ke baad original request retry
-        return httpRequest(originalRequest);
-      } catch (refreshError) {
-        // Refresh token bhi invalid/expired
-        forceLogout();
+      try {
+        return await httpRequest(originalRequest);
+      } catch (retryError) {
+        const retryStatus = (
+          retryError as { response?: { status?: number } }
+        )?.response?.status;
 
-        return Promise.reject(refreshError);
+        // Only log out when the retried request is genuinely unauthorized.
+        // Network/timeout errors are left to the caller to retry.
+        if (retryStatus === 401) {
+          forceLogout();
+        }
+
+        return Promise.reject(retryError);
       }
     }
 
