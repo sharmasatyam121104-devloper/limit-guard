@@ -5,6 +5,7 @@ import PublicRoutes from "../components/PublicRoutes";
 import ProtectedRoute from "../components/ProtectedRoute";
 import UserDashboardLayout from "../layouts/UserDashboardLayout";
 import LoadingPage from "../components/common/LoadingPage";
+import RouteError from "../pages/RouteError";
 import { setRouter } from "../utils/navigation";
 
 // Route-level code splitting keeps the initial bundle small
@@ -29,6 +30,7 @@ const withSuspense = (element: ReactNode) => (
 const router = createBrowserRouter([
   {
     element: <PublicRoutes />,
+    errorElement: <RouteError />,
     children: [
       {
         path: "/login",
@@ -42,6 +44,7 @@ const router = createBrowserRouter([
   },
   {
     element: <ProtectedRoute />,
+    errorElement: <RouteError />,
     children: [
       {
         path: "/",
@@ -82,6 +85,7 @@ const router = createBrowserRouter([
   {
     path: "*",
     element: withSuspense(<NotFound />),
+    errorElement: <RouteError />,
   },
 ]);
 
