@@ -1,4 +1,6 @@
 import jwt from "jsonwebtoken"
+import dotenv from "dotenv"
+dotenv.config()
 
 const accessTokenExpireTime = process.env.ACCESS_TOKEN_EXPIRES
 if(!accessTokenExpireTime){

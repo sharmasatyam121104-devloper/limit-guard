@@ -12,7 +12,7 @@ import app from './app'
 const start = async () => {
     await connectDB()
 
-    const port = Number(process.env.PORT) || 8080;
+    const port = Number(process.env.PORT) || 8081;
     const server = app.listen(port, "0.0.0.0", ()=>{
         console.log(`server is running on port ${port}`);
     })
