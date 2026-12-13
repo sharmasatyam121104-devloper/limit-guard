@@ -1,8 +1,6 @@
-# Render Blueprint for the LimitGuard API server (lives in the server folder).
-# This file is relative to limit-guard-server/ (the service root).
-# Deploy: Render Dashboard > New > Blueprint, then point the Blueprint path
-# to limit-guard-server/render.yaml (or set the service Root Directory to
-# limit-guard-server and use this file's values).
+# Render Blueprint for the LimitGuard API server (monorepo aware).
+# Deploy: Render Dashboard > New > Blueprint > select this repo.
+# rootDir points Render at the backend folder; the frontend is ignored.
 services:
   - type: web
     name: limit-guard-server
@@ -10,6 +8,7 @@ services:
     plan: free
     # Optional: change to singapore / oregon / ohio / frankfurt / virginia
     # region: singapore
+    rootDir: limit-guard-server
     buildCommand: npm install && npm run build
     startCommand: npm start
     healthCheckPath: /health
