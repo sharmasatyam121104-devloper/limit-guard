@@ -1,4 +1,8 @@
 import dotenv from "dotenv"
+// Load environment specific file first (e.g. .env.production) then fall back
+// to .env. dotenv never overrides values already present in process.env, so
+// platform-provided variables (Render/Vercel) always win.
+dotenv.config({ path: `.env.${process.env.NODE_ENV || "development"}` })
 dotenv.config()
 
 import connectDB from "./config/db.config"

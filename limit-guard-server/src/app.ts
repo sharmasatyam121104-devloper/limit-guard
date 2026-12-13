@@ -16,6 +16,11 @@ app.use(express.json())
 app.use(express.urlencoded({extended: false}))
 app.use(cookieParser())
 
+// Lightweight liveness probe for Render/Vercel health checks.
+app.get("/health", (_req, res) => {
+    res.status(200).json({ status: "ok", uptime: process.uptime() })
+})
+
 
 
 import notFound from "./middleware/notFound";
