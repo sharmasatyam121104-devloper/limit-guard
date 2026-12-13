@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LimitGuard — Project Overview &amp; Features</title>
+    <meta
+      name="description"
+      content="LimitGuard: a Redis-powered API rate limiting and traffic monitoring platform. Project overview, features, live rate-limit simulator and tech stack."
+    />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <!-- ============================ Header ============================ -->
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="index.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          LimitGuard <span class="docs-tag">Docs</span>
+        </a>
+        <button class="menu-toggle" aria-label="Toggle menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <nav class="top-nav">
+          <a href="index.html" class="active">Overview</a>
+          <a href="architecture.html">Architecture</a>
+          <a href="interview.html">Interview Prep</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- ============================= TOC ============================= -->
+      <aside class="toc">
+        <p class="toc-title">On this page</p>
+        <ul>
+          <li><a href="#what">What is LimitGuard</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#simulator">Live rate-limit demo</a></li>
+          <li><a href="#pages">App pages</a></li>
+          <li><a href="#stack">Tech stack</a></li>
+          <li><a href="#status">Project status</a></li>
+        </ul>
+      </aside>
+
+      <!-- ============================ Main ============================ -->
+      <main>
+        <!-- Hero -->
+        <section class="hero">
+          <span class="eyebrow">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-3 7h5l-3 13"/></svg>
+            Redis-powered API Rate Limiting &amp; Traffic Monitoring
+          </span>
+          <h1>Protect an API. Watch the traffic. In one dashboard.</h1>
+          <p class="lead">
+            LimitGuard is a full-stack platform that demonstrates how
+            <strong>Redis-based sliding-window rate limiting</strong>,
+            JWT authentication, request tracking, analytics and activity logging
+            work together in a production-style application. MongoDB stores
+            durable user data; Redis handles fast, time-sensitive request data.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-light" href="architecture.html">
+              Explore the architecture
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <a class="btn btn-ghost" href="interview.html">Interview prep</a>
+          </div>
+          <div class="hero-stats">
+            <div class="hero-stat"><b>5 / min</b><span>Rate limit per user</span></div>
+            <div class="hero-stat"><b>60s</b><span>Rolling window</span></div>
+            <div class="hero-stat"><b>Atomic</b><span>Lua prune &rarr; count &rarr; add</span></div>
+            <div class="hero-stat"><b>429</b><span>Too Many Requests</span></div>
+          </div>
+        </section>
+
+        <!-- What -->
+        <section class="section" id="what">
+          <div class="section-head">
+            <span class="kicker">The idea</span>
+            <h2>What is LimitGuard?</h2>
+            <p>
+              Instead of treating rate limiting as a simple counter, LimitGuard
+              implements a real <strong>sliding-window log</strong> using Redis
+              Sorted Sets, then wraps it in a complete dashboard so you can
+              observe and test the behavior interactively — send requests, hit
+              the limit, and watch the monitor update.
+            </p>
+          </div>
+
+          <div class="grid grid-3">
+            <div class="card">
+              <span class="chip">1 • Authenticate</span>
+              <h3 style="margin-top:0.7rem">JWT + HTTP-only cookies</h3>
+              <p>
+                Users sign up and log in. A short-lived access token and a
+                rotating refresh token are stored in HTTP-only cookies, never in
+                JavaScript-readable storage.
+              </p>
+            </div>
+            <div class="card">
+              <span class="chip">2 • Throttle</span>
+              <h3 style="margin-top:0.7rem">Redis sliding window</h3>
+              <p>
+                Every protected request is pruned, counted and recorded inside a
+                60-second window. At 5 requests the user gets a
+                <code>429</code> with reset info.
+              </p>
+            </div>
+            <div class="card">
+              <span class="chip">3 • Observe</span>
+              <h3 style="margin-top:0.7rem">Analytics &amp; activity</h3>
+              <p>
+                Requests are turned into usage stats, blocked-request counts,
+                latency, endpoint rankings and a readable activity feed.
+              </p>
+            </div>
+          </div>
+
+          <div class="callout info">
+            <span class="dot"></span>
+            <p>
+              <strong>Core idea:</strong> MongoDB stores persistent user
+              information, while Redis handles high-frequency, time-sensitive
+              rate-limiting and traffic data. Choosing storage based on the
+              workload is the whole point of the project.
+            </p>
+          </div>
+        </section>
+
+        <!-- Features -->
+        <section class="section" id="features">
+          <div class="section-head">
+            <span class="kicker">Capabilities</span>
+            <h2>What it does — feature by feature</h2>
+            <p>
+              Every feature below is implemented in the repository, not just
+              described. The backend compiles cleanly and the client builds for
+              production.
+            </p>
+          </div>
+
+          <div class="grid grid-3">
+            <article class="feature">
+              <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+              <h3>Authentication &amp; sessions</h3>
+              <p>Signup, login, getMe, profile update, secure logout. JWT access token + hashed rotating refresh token, both in HTTP-only cookies.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+              <h3>Sliding-window rate limiting</h3>
+              <p>A single atomic Redis Lua script prunes expired entries, counts the window and records the request — concurrent calls can't bypass the limit.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg></div>
+              <h3>API Playground</h3>
+              <p>Five dummy endpoints — products, movies, books, students, employees — all protected by the limiter so you can trigger 429s on demand.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6v6l4 2"/><path d="M22 12h-4"/></svg></div>
+              <h3>Live rate-limit monitor</h3>
+              <p>Shows status, the configured limit, remaining requests and the true reset time derived from the oldest entry in the window.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg></div>
+              <h3>Usage analytics</h3>
+              <p>Total requests, blocked requests, average latency, top endpoints and endpoint distribution built from request-level data.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+              <h3>Activity logs</h3>
+              <p>A per-user feed of recent API requests with method, path, success/failed status and timestamps.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></div>
+              <h3>Unified dashboard</h3>
+              <p>Rate-limit status, usage stats, most-used API, recent activity and connectivity — loaded in parallel with <code>Promise.allSettled</code>.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9"/><path d="M3 3v6h6"/></svg></div>
+              <h3>Secure session lifecycle</h3>
+              <p>Refresh-token rotation, single-flight refresh on the client, access-token blacklist on logout, and absolute server-side expiry.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+              <h3>Responsive UI &amp; skeletons</h3>
+              <p>Mobile-first dashboard with route guards, reusable loading skeletons and accessible controls.</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- Simulator -->
+        <section class="section" id="simulator">
+          <div class="section-head">
+            <span class="kicker">Try it</span>
+            <h2>Live rate-limit demo</h2>
+            <p>
+              This is a browser-side simulation of the exact algorithm the
+              backend runs: a 60-second sliding window with a maximum of 5
+              requests. Send more than 5 within a minute and watch it block —
+              same as the real <code>429</code> response.
+            </p>
+          </div>
+
+          <div class="sim" id="rate-sim">
+            <div class="sim-main">
+              <div class="sim-console" id="sim-console" aria-live="polite"></div>
+              <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
+                <button class="btn btn-primary" id="sim-send">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+                  Send request
+                </button>
+                <button class="btn btn-outline" id="sim-reset">Reset window</button>
+              </div>
+            </div>
+
+            <div class="sim-side">
+              <div class="meter">
+                <div class="meter-label">Status</div>
+                <div class="meter-value" id="sim-status">Idle</div>
+                <div class="slots" id="sim-slots" aria-hidden="true"></div>
+              </div>
+              <div class="meter">
+                <div class="meter-label">Used</div>
+                <div class="meter-value" id="sim-used">0 / 5</div>
+                <div class="meter-sub">remaining: <b id="sim-remaining">5</b></div>
+              </div>
+              <div class="meter">
+                <div class="meter-label">Window resets in</div>
+                <div class="meter-value" id="sim-reset-in">0s</div>
+                <div class="meter-sub">oldest request + 60s</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout warn" style="margin-top:1rem">
+            <span class="dot"></span>
+            <p>
+              <strong>Reset in</strong> is not a fixed 60 seconds — it is
+              calculated from the <em>oldest</em> request still inside the
+              window, so the limit naturally “unlocks” as each old request
+              expires. That’s what makes it a rolling window rather than a fixed
+              counter.
+            </p>
+          </div>
+        </section>
+
+        <!-- Pages -->
+        <section class="section" id="pages">
+          <div class="section-head">
+            <span class="kicker">The product</span>
+            <h2>App pages &amp; what each one does</h2>
+            <p>
+              Authenticated pages sit behind a route guard that re-validates the
+              session with the server before rendering.
+            </p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Page</th>
+                  <th>Route</th>
+                  <th>What you can do</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Dashboard</strong></td>
+                  <td><code>/</code></td>
+                  <td>See rate-limit status, usage totals, most-used API and recent activity in one view.</td>
+                </tr>
+                <tr>
+                  <td><strong>Profile</strong></td>
+                  <td><code>/profile</code></td>
+                  <td>View account info and update name or profile image.</td>
+                </tr>
+                <tr>
+                  <td><strong>API Playground</strong></td>
+                  <td><code>/playground</code></td>
+                  <td>Call the five dummy endpoints and watch the limiter respond in real time.</td>
+                </tr>
+                <tr>
+                  <td><strong>Usage</strong></td>
+                  <td><code>/usage</code></td>
+                  <td>Inspect total/blocked requests, average latency and endpoint distribution.</td>
+                </tr>
+                <tr>
+                  <td><strong>Rate Limit</strong></td>
+                  <td><code>/rate-limit</code></td>
+                  <td>See the current window state: limit, remaining and reset time.</td>
+                </tr>
+                <tr>
+                  <td><strong>Activity</strong></td>
+                  <td><code>/activity</code></td>
+                  <td>Review the recent request history with status and timestamps.</td>
+                </tr>
+                <tr>
+                  <td><strong>Notifications</strong></td>
+                  <td><code>/notification</code></td>
+                  <td>Read in-app notifications (e.g. limit-related events).</td>
+                </tr>
+                <tr>
+                  <td><strong>Login / Signup</strong></td>
+                  <td><code>/login</code>, <code>/signup</code></td>
+                  <td>Public auth screens; already-authenticated users are redirected to the dashboard.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Stack -->
+        <section class="section" id="stack">
+          <div class="section-head">
+            <span class="kicker">Built with</span>
+            <h2>Technology stack</h2>
+          </div>
+          <div class="grid grid-2">
+            <div class="card">
+              <h3>Frontend</h3>
+              <div class="pill-list" style="margin-top:0.8rem">
+                <span class="pill">React 19</span>
+                <span class="pill">TypeScript</span>
+                <span class="pill">Vite</span>
+                <span class="pill">Tailwind CSS</span>
+                <span class="pill">React Router</span>
+                <span class="pill">Zustand</span>
+                <span class="pill">Axios</span>
+                <span class="pill">Lucide React</span>
+                <span class="pill">Sonner</span>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Backend</h3>
+              <div class="pill-list" style="margin-top:0.8rem">
+                <span class="pill">Node.js</span>
+                <span class="pill">Express 5</span>
+                <span class="pill">TypeScript</span>
+                <span class="pill">MongoDB / Mongoose</span>
+                <span class="pill">Redis (@upstash/redis)</span>
+                <span class="pill">JWT</span>
+                <span class="pill">bcrypt</span>
+                <span class="pill">Zod</span>
+                <span class="pill">Helmet / CORS</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Status -->
+        <section class="section" id="status">
+          <div class="section-head">
+            <span class="kicker">Health</span>
+            <h2>Project status</h2>
+          </div>
+          <div class="grid grid-3">
+            <div class="card">
+              <span class="chip green">&#10003; Build passing</span>
+              <h3 style="margin-top:0.7rem">Backend</h3>
+              <p class="small mb-0"><code>npm run build</code> (tsc) completes with 0 errors after the Upstash Redis migration.</p>
+            </div>
+            <div class="card">
+              <span class="chip green">&#10003; Build passing</span>
+              <h3 style="margin-top:0.7rem">Frontend</h3>
+              <p class="small mb-0"><code>npm run build</code> (tsc + Vite) produces a production bundle.</p>
+            </div>
+            <div class="card">
+              <span class="chip amber">Roadmap</span>
+              <h3 style="margin-top:0.7rem">Future ideas</h3>
+              <p class="small mb-0">Per-user/per-endpoint limits, token bucket, distributed limiting, live charts, admin dashboard, Docker.</p>
+            </div>
+          </div>
+
+          <div class="callout ok" style="margin-top:1.25rem">
+            <span class="dot"></span>
+            <p>
+              <strong>Ready to explore?</strong> Head to the
+              <a href="architecture.html">architecture page</a> to see how a
+              request flows through the system, or the
+              <a href="interview.html">interview page</a> for a searchable
+              question bank with scenario-based answers.
+            </p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============================ Footer ============================ -->
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>LimitGuard docs · Built by Satyam Sharma · <span data-year></span></span>
+        <span class="footer-links">
+          <a href="index.html">Overview</a>
+          <a href="architecture.html">Architecture</a>
+          <a href="interview.html">Interview Prep</a>
+        </span>
+      </div>
+    </footer>
+
+    <script src="assets/main.js"></script>
+  </body>
+</html>

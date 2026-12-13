@@ -44,12 +44,8 @@ export const rateLimiter = async (req: SessionInterface, res: Response, next: Ne
 
     const result = (await redis.eval(
       SLIDING_WINDOW_SCRIPT,
-      1,
-      key,
-      String(currentTime),
-      String(WINDOW_SIZE),
-      String(MAX_REQUESTS),
-      member
+      [key],
+      [currentTime, WINDOW_SIZE, MAX_REQUESTS, member]
     )) as [number, number, number];
 
     const [allowed, used, resetIn] = result;
@@ -96,7 +92,7 @@ export const getRateLimitDetails = async (userId: string) => {
 
   // Real reset time: when the oldest request leaves the window
   let resetIn = 0;
-  const oldest = (await redis.zrange(key, 0, 0, "WITHSCORES")) as string[];
+  const oldest = await redis.zrange<string[]>(key, 0, 0, { withScores: true });
   if (oldest.length > 1) {
     resetIn = Math.max(Number(oldest[1]) + WINDOW_SIZE - currentTime, 0);
   }

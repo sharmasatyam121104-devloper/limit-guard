@@ -3,14 +3,13 @@ dotenv.config()
 
 import connectDB from "./config/db.config"
 
-import redis from './config/redis.config'
 import app from './app'
 
 const start = async () => {
     await connectDB()
 
     const port = Number(process.env.PORT) || 8080;
-    const server = app.listen(port,()=>{
+    const server = app.listen(port, "0.0.0.0", ()=>{
         console.log(`server is running on port ${port}`);
     })
 
@@ -18,7 +17,8 @@ const start = async () => {
         console.log(`${signal} received, shutting down gracefully`);
         server.close(async () => {
             try {
-                await redis.quit();
+                // Upstash Redis is HTTP-based, so there is no persistent
+                // connection to close here.
             } finally {
                 process.exit(0);
             }

@@ -140,9 +140,9 @@ export const rotate_token = async(refresh_token: string): Promise<RotateTokenRes
 
 export const getMe = async(userId: string): Promise<GetMeResponseInterface>=>{
     const cacheKey = `user:${userId}`
-    const cachedUser = await redis.get(cacheKey)
+    const cachedUser = await redis.get<GetMeResponseInterface["data"]>(cacheKey)
     if(cachedUser){
-       return {data: JSON.parse(cachedUser)}
+       return {data: cachedUser}
     }
 
     const myData = await UserModel.findById(userId).select("-password -refresh_token")
@@ -150,7 +150,7 @@ export const getMe = async(userId: string): Promise<GetMeResponseInterface>=>{
         throw createError(404, "User not found.");
     }
 
-    await redis.set(cacheKey, JSON.stringify(myData), "EX", 300)
+    await redis.set(cacheKey, JSON.stringify(myData), { ex: 300 })
     return {data:myData}
 }
 
@@ -172,7 +172,7 @@ export const logout = async(userId: string, access_token: string): Promise<Logou
         : 0;
 
     if (expiresInSeconds > 0) {
-        await redis.set(`blacklist:${access_token}`, "true", "EX", expiresInSeconds);
+        await redis.set(`blacklist:${access_token}`, "true", { ex: expiresInSeconds });
     }
 
     await redis.del(`user:${userId}`);

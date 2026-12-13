@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LimitGuard — Interview Preparation</title>
+    <meta
+      name="description"
+      content="Interactive interview question bank for the LimitGuard project: authentication, rate limiting, Redis, caching, frontend, architecture, security and scenario-based questions with answers."
+    />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="index.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          LimitGuard <span class="docs-tag">Docs</span>
+        </a>
+        <button class="menu-toggle" aria-label="Toggle menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <nav class="top-nav">
+          <a href="index.html">Overview</a>
+          <a href="architecture.html">Architecture</a>
+          <a href="interview.html" class="active">Interview Prep</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="toc">
+        <p class="toc-title">Categories</p>
+        <ul>
+          <li><a href="#authentication">Authentication &amp; sessions</a></li>
+          <li><a href="#rate-limiting">Rate limiting</a></li>
+          <li><a href="#redis">Redis &amp; data structures</a></li>
+          <li><a href="#caching">Data &amp; caching</a></li>
+          <li><a href="#frontend">Frontend &amp; client</a></li>
+          <li><a href="#backend">Backend &amp; architecture</a></li>
+          <li><a href="#security">Security</a></li>
+          <li><a href="#scenario">Scenario-based</a></li>
+        </ul>
+      </aside>
+
+      <main>
+        <section class="section" style="margin-bottom:1.5rem">
+          <div class="section-head">
+            <span class="kicker">Interview prep</span>
+            <h2>Question bank with answers</h2>
+            <p>
+              <strong>Click a question to reveal the answer.</strong> Filter by
+              topic, search across everything, and mark questions you've reviewed
+              — your progress is saved in this browser.
+            </p>
+          </div>
+
+          <div class="qa-toolbar">
+            <div class="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="qa-search" type="search" placeholder="Search questions — e.g. refresh token, Lua, TTL, cache..." aria-label="Search questions" />
+            </div>
+            <div class="filters">
+              <button class="filter-btn active" data-filter="all">All</button>
+              <button class="filter-btn" data-filter="auth">Auth</button>
+              <button class="filter-btn" data-filter="ratelimit">Rate limit</button>
+              <button class="filter-btn" data-filter="redis">Redis</button>
+              <button class="filter-btn" data-filter="caching">Caching</button>
+              <button class="filter-btn" data-filter="frontend">Frontend</button>
+              <button class="filter-btn" data-filter="backend">Backend</button>
+              <button class="filter-btn" data-filter="security">Security</button>
+              <button class="filter-btn" data-filter="scenario">Scenario</button>
+            </div>
+            <div style="display:flex;gap:0.4rem;margin-left:auto">
+              <button class="btn btn-outline btn-sm" id="qa-expand-all">Expand all</button>
+              <button class="btn btn-outline btn-sm" id="qa-collapse-all">Collapse all</button>
+            </div>
+          </div>
+
+          <div class="progress-wrap">
+            <span class="progress-text" id="progress-text">0 / 0 reviewed</span>
+            <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+          </div>
+        </section>
+
+        <div id="qa-root">
+          <!-- ======================= AUTH ======================= -->
+          <section class="qa-group" id="authentication">
+            <h3><span class="chip">Auth</span> Authentication &amp; sessions</h3>
+            <p class="group-sub">JWT, cookies, refresh rotation, logout.</p>
+
+            <details class="qa" data-cat="auth" data-qid="a1">
+              <summary><span class="qmark">Q</span><span class="qtext">What is the difference between the access token and the refresh token in this project?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>The <strong>access token</strong> is a short-lived JWT (default 15 min) that authorizes each request. It carries <code>id</code>, <code>email</code> and <code>role</code> and is verified by <code>authMiddleware</code>.</p>
+                <p>The <strong>refresh token</strong> is a long-lived random value (64 random bytes) used only to mint new access tokens via <code>/user/rotate_token</code>. Only its SHA-256 hash is stored in MongoDB, and it is rotated on every use.</p>
+                <p><strong>Why split them?</strong> A short access-token lifetime limits the blast radius if a token leaks, while the refresh token lets users stay logged in without re-entering credentials. Revoking the refresh token ends the session.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="auth" data-qid="a2">
+              <summary><span class="qmark">Q</span><span class="qtext">Why store tokens in HTTP-only cookies instead of localStorage?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Cookies marked <code>httpOnly</code> are not accessible from JavaScript, so an XSS injection cannot read and exfiltrate the token. <code>localStorage</code> tokens can be read by any script on the page.</p>
+                <p>The cookie is also scoped with <code>sameSite</code> (<code>lax</code> in dev, <code>none</code> + <code>secure</code> in production) and <code>path=/</code> to control cross-site behavior.</p>
+                <p><strong>Trade-off:</strong> cookies are sent automatically, which reintroduces CSRF risk, so <code>sameSite</code>, <code>secure</code>, proper CORS with credentials, and ideally CSRF tokens/Origin checks are used alongside.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="auth" data-qid="a3">
+              <summary><span class="qmark">Q</span><span class="qtext">How does refresh-token rotation work, and why is it important?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>On <code>GET /user/rotate_token</code>: hash the presented refresh token, find the user by that hash, then issue a <strong>new</strong> access and refresh token. The old refresh token is replaced.</p>
+                <p>The swap is done atomically:</p>
+                <pre class="mb-0"><code>UserModel.findOneAndUpdate(
+  { _id: user._id, refresh_token: oldHash },
+  { refresh_token: newHash, refresh_issued_at: new Date() },
+  { new: true }
+)</code></pre>
+                <p>If the result is <code>null</code>, the token was already rotated (reuse or a race) → <code>401</code>. This means a stolen-and-replayed old refresh token is rejected once the legitimate client rotates it.</p>
+                <p><strong>Benefit:</strong> refresh tokens become single-use, so replay is detectable rather than silently valid forever.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="auth" data-qid="a4">
+              <summary><span class="qmark">Q</span><span class="qtext">Why store a hash of the refresh token and not the token itself?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>If the database is leaked, the attacker gets hashes, not usable tokens. The raw refresh token only exists in the user's HTTP-only cookie.</p>
+                <p>Lookup is still possible because the presented token is hashed the same way: <code>crypto.createHash("sha256").update(token).digest("hex")</code>.</p>
+                <p>Refresh tokens are high-entropy random values, so a fast hash (SHA-256) is fine — unlike passwords, they don't need bcrypt-style slow hashing because they aren't guessable.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="auth" data-qid="a5">
+              <summary><span class="qmark">Q</span><span class="qtext">What happens on logout, and why blacklist the access token?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Logout clears the refresh token and <code>refresh_issued_at</code> in Mongo (so no new access tokens can be minted), deletes the cached profile, and clears both cookies.</p>
+                <p>Because JWTs are <strong>stateless</strong>, an access token already issued would keep working until it expires. To revoke it immediately, the token is written to Redis as <code>blacklist:{token}=true</code> with a TTL equal to its remaining lifetime; <code>authMiddleware</code> rejects any token present there.</p>
+                <p>Blacklisting only the access token is enough: the refresh token is already nulled, so the session cannot be extended.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="auth" data-qid="a6">
+              <summary><span class="qmark">Q</span><span class="qtext">Why return structured error codes like AUTH_TOKEN_MISSING / AUTH_TOKEN_INVALID?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>A plain <code>401</code> is ambiguous — was the token absent, or present but invalid? The client needs to react differently:</p>
+                <ul>
+                  <li><code>AUTH_TOKEN_MISSING</code> → no session; log out and redirect to login.</li>
+                  <li><code>AUTH_TOKEN_INVALID</code> → try refreshing once, then retry the original request.</li>
+                </ul>
+                <p>Structured codes decouple client logic from HTTP status guessing and make the interceptor deterministic.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="auth" data-qid="a7">
+              <summary><span class="qmark">Q</span><span class="qtext">How is absolute refresh-token expiry enforced beyond the cookie maxAge?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>The cookie's <code>maxAge</code> is only a client-side hint — a caller could replay a value. On rotation the server also checks <code>refresh_issued_at</code>:</p>
+                <pre class="mb-0"><code>if (maxAgeMs > 0 &amp;&amp; now - issuedAt > maxAgeMs) {
+  clear refresh_token; throw 401 "Please login again";
+}</code></pre>
+                <p>This enforces the expiry <strong>server-side</strong>, independent of what the browser sends. A hard cap also prevents a refresh token from living forever even with rotation.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="auth" data-qid="a8">
+              <summary><span class="qmark">Q</span><span class="qtext">How does the client avoid logging a user out when only the access token expired?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>An Axios response interceptor catches <code>401 AUTH_TOKEN_INVALID</code>, calls <code>/user/rotate_token</code>, then retries the original request once (guarded by <code>_retry</code>).</p>
+                <p>Refresh itself shares a single in-flight promise (<code>refreshTokenPromise</code>), so N concurrent 401s trigger only one rotation. Without that, parallel rotations would invalidate each other's token.</p>
+                <p>Only if refresh fails does it clear the Zustand user and redirect to <code>/login</code>.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+          </section>
+
+          <!-- ==================== RATE LIMITING ==================== -->
+          <section class="qa-group" id="rate-limiting">
+            <h3><span class="chip">Rate limit</span> Rate limiting</h3>
+            <p class="group-sub">The core of the project — sliding window log in Redis.</p>
+
+            <details class="qa" data-cat="ratelimit" data-qid="r1">
+              <summary><span class="qmark">Q</span><span class="qtext">Explain the sliding-window-log algorithm used here.</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>For each user there is a Redis Sorted Set <code>rate:{userId}</code>, where the score is the request time (epoch seconds) and the member is a unique per-request id.</p>
+                <ol>
+                  <li><strong>Prune</strong> — <code>ZREMRANGEBYSCORE key 0 now-60</code> drops everything older than the window.</li>
+                  <li><strong>Count</strong> — <code>ZCARD key</code> gives requests currently inside the window.</li>
+                  <li><strong>Decide</strong> — if count &ge; 5 → <code>429</code>; otherwise <code>ZADD</code> the new request and <code>EXPIRE</code> the key.</li>
+                </ol>
+                <p>Because the window is “now minus 60s” at every call, it slides continuously instead of resetting on a fixed clock boundary.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="ratelimit" data-qid="r2">
+              <summary><span class="qmark">Q</span><span class="qtext">Why use a Redis Sorted Set instead of a simple integer counter?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>A counter with <code>INCR</code> + <code>EXPIRE</code> implements a <strong>fixed window</strong>: the counter resets all at once. A client can burst 5 at the end of one window and 5 at the start of the next — up to 10 in a very short span.</p>
+                <p>A sorted set stores <em>when</em> each request happened, so the limit is evaluated against the true last 60 seconds. It also lets us read the oldest timestamp to compute an accurate reset time.</p>
+                <p><strong>Trade-off:</strong> more memory (one member per request in the window) than an integer counter — acceptable at 5 entries per user, but it would need trimming or a sliding-window-counter approximation at very large scale.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="ratelimit" data-qid="r3">
+              <summary><span class="qmark">Q</span><span class="qtext">Why must prune + count + add run inside a Lua script?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Redis executes commands one at a time, but a sequence of separate calls from the app is <em>not</em> atomic. Two parallel requests could both run <code>ZCARD</code> and both see <code>4</code>, then both <code>ZADD</code> — 6 requests slip through a limit of 5.</p>
+                <p><code>EVAL</code> runs the whole script as a single atomic unit on the Redis server, so prune → count → add can't interleave with another request. It's also one network round trip instead of three.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="ratelimit" data-qid="r4">
+              <summary><span class="qmark">Q</span><span class="qtext">What does the EXPIRE call do if the key is already cleaned by pruning?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><code>EXPIRE key 60</code> ensures the whole key self-destructs ~60 seconds after the last write. Without it, keys for users who stop making requests would linger forever, wasting memory.</p>
+                <p>Pruning only removes <em>members</em> from the set; if every member expired, the empty set could still exist. The TTL makes the empty key disappear entirely.</p>
+                <p>It's a memory-hygiene mechanism, not the correctness mechanism — correctness comes from the score-based prune.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="ratelimit" data-qid="r5">
+              <summary><span class="qmark">Q</span><span class="qtext">Why is the reset time computed from the oldest request instead of always 60s?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>In a sliding window there is no single reset instant for the whole bucket. The next slot frees up when the <strong>oldest</strong> request leaves the window.</p>
+                <p>The script reads it: <code>reset = oldestScore + window - now</code>. So if the oldest request was 42 seconds ago, a blocked user only waits ~18 seconds for one slot — not a full minute.</p>
+                <p>That reset value drives the <code>Retry-After</code> header and the “Reset In” card on the rate-limit monitor.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="ratelimit" data-qid="r6">
+              <summary><span class="qmark">Q</span><span class="qtext">Compare fixed window, sliding window log, sliding counter, token bucket and leaky bucket.</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <ul>
+                  <li><strong>Fixed window:</strong> cheap counter per time bucket; allows bursts across boundaries.</li>
+                  <li><strong>Sliding window log:</strong> exact, stores each timestamp; more memory. <em>Used here.</em></li>
+                  <li><strong>Sliding window counter:</strong> weighted average of current + previous bucket; cheaper approximation.</li>
+                  <li><strong>Token bucket:</strong> bucket refills at a fixed rate, allows controlled bursts up to capacity; great for “average rate + burst” rules.</li>
+                  <li><strong>Leaky bucket:</strong> requests drain at a constant rate; smooths traffic, no bursts.</li>
+                </ul>
+                <p>Sliding-window log was chosen because it's exact and easy to reason about for a demo of per-user limits.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="ratelimit" data-qid="r7">
+              <summary><span class="qmark">Q</span><span class="qtext">Why is usageLogger mounted before the rate limiter?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Middleware runs in order. <code>usageLogger</code> attaches a <code>res.on('finish')</code> handler; because it's registered before <code>rateLimiter</code>, its handler is in place even when the limiter answers with a <code>429</code>.</p>
+                <p>That means <strong>blocked requests are also recorded</strong> in usage data, which is what powers the “blocked requests” count on the analytics page. If the order were reversed, blocked requests would never reach the logger.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="ratelimit" data-qid="r8">
+              <summary><span class="qmark">Q</span><span class="qtext">What is the difference between this rate limiter and express-rate-limit?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>The custom limiter is a <strong>per-authenticated-user sliding-window log</strong> backed by Redis — it is the feature being demonstrated, and it survives process restarts and scales across instances because state lives in Redis.</p>
+                <p><code>express-rate-limit</code> is used separately as a coarse <strong>brute-force guard</strong> on signup/login/rotate (<code>authRateLimiter</code>, 20 per 15 min). That one is about protecting auth endpoints from credential stuffing, not about the per-user API quota.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+          </section>
+
+          <!-- ======================= REDIS ======================= -->
+          <section class="qa-group" id="redis">
+            <h3><span class="chip">Redis</span> Redis &amp; data structures</h3>
+            <p class="group-sub">Keys, structures, TTLs and the Upstash client.</p>
+
+            <details class="qa" data-cat="redis" data-qid="d1">
+              <summary><span class="qmark">Q</span><span class="qtext">When is Redis used versus MongoDB in this project, and why?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><strong>MongoDB:</strong> durable, queryable identity data — accounts, bcrypt password, refresh-token hash, profile. This must survive restarts and be searched by email/id.</p>
+                <p><strong>Redis:</strong> high-frequency, time-sensitive, disposable data — rate-limit timestamps, usage/activity lists, short-lived caches, token blacklist. These change constantly and benefit from TTLs and O(1)/O(log n) operations.</p>
+                <p>Writing rate-limit state to Mongo on every request would create heavy write load for data that naturally expires; Redis is built for exactly this.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="redis" data-qid="d2">
+              <summary><span class="qmark">Q</span><span class="qtext">Which Redis data structures are used, and what for?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <ul>
+                  <li><strong>Sorted set</strong> <code>rate:{userId}</code> — ordered timestamps for the sliding window.</li>
+                  <li><strong>List</strong> <code>usage:{userId}</code> — append usage records with <code>RPUSH</code>, cap with <code>LTRIM</code>.</li>
+                  <li><strong>List</strong> <code>activity:{userId}</code> — newest-first with <code>LPUSH</code>, cap with <code>LTRIM 0 99</code>.</li>
+                  <li><strong>String</strong> <code>user:{userId}</code> — cached profile JSON.</li>
+                  <li><strong>String</strong> <code>blacklist:{token}</code> — revoked access-token marker.</li>
+                </ul>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="redis" data-qid="d3">
+              <summary><span class="qmark">Q</span><span class="qtext">Why LTRIM the usage and activity lists, and why set a TTL on usage?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Lists grow without bound if you keep pushing. <code>LTRIM</code> keeps only the most recent <strong>1000</strong> usage entries and <strong>100</strong> activity entries, bounding memory per user.</p>
+                <p>Usage also gets a <strong>7-day TTL</strong> (<code>EXPIRE</code>) so inactive users' data is eventually reclaimed. Activity relies on the trim alone.</p>
+                <p>This is the difference between a demo and a leak: without caps, a long-running system would exhaust Redis memory.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="redis" data-qid="d4">
+              <summary><span class="qmark">Q</span><span class="qtext">How does @upstash/redis differ from a TCP client like ioredis, and what gotchas did the migration introduce?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Upstash speaks <strong>HTTP/REST</strong> instead of a persistent TCP connection. There's no socket to keep alive, so there's no <code>quit()</code>; command signatures also differ (e.g. <code>set(key, value, { ex })</code> instead of positional <code>"EX", seconds</code>, and <code>eval(script, keys[], args[])</code>).</p>
+                <p>It also <strong>auto-deserializes</strong> stored JSON on read, so calling <code>JSON.parse</code> again fails — the code now uses objects directly and only parses legacy raw strings as a fallback.</p>
+                <p>Benefit: works great in serverless/edge environments without connection pooling. Cost: per-command HTTP latency vs an in-process TCP pipeline.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="redis" data-qid="d5">
+              <summary><span class="qmark">Q</span><span class="qtext">How would you avoid unbounded memory growth across all users?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <ul>
+                  <li>Per-key TTLs on rate keys (60s) and cache (300s).</li>
+                  <li>List trimming (LTRIM) for usage/activity.</li>
+                  <li>TTL on usage keys (7 days) so idle users' data expires.</li>
+                  <li>Blacklist entries expire exactly when the token does.</li>
+                </ul>
+                <p>At larger scale, consider a max-memory policy (<code>allkeys-lru</code>) and monitoring key counts per user, or aggregating usage into rolling counters instead of storing each event.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+          </section>
+
+          <!-- ======================= CACHING ======================= -->
+          <section class="qa-group" id="caching">
+            <h3><span class="chip">Caching</span> Data &amp; caching</h3>
+            <p class="group-sub">getMe cache and invalidation strategy.</p>
+
+            <details class="qa" data-cat="caching" data-qid="c1">
+              <summary><span class="qmark">Q</span><span class="qtext">How does the getMe cache work?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><code>getMe</code> first checks <code>user:{userId}</code> in Redis. On a hit it returns the cached profile. On a miss it queries Mongo (<code>findById</code>, excluding password and refresh token), then caches the result with <code>SET ... { ex: 300 }</code>.</p>
+                <p>This is a classic <strong>cache-aside</strong> pattern: the app controls reads and writes, and the cache expires on its own after 5 minutes.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="caching" data-qid="c2">
+              <summary><span class="qmark">Q</span><span class="qtext">Why delete the profile cache twice (immediately and again after a delay)?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Imagine a <code>getMe</code> that read Mongo <em>before</em> the update but writes its result to cache <em>after</em> the update's delete. The stale value would then sit in cache for 300s.</p>
+                <p>Deleting again after a short delay (2s) catches that in-flight read and evicts the stale entry, closing the race window. It's a pragmatic fix; the “correct” solution is a versioned key or write-through with locking.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="caching" data-qid="c3">
+              <summary><span class="qmark">Q</span><span class="qtext">What is the trade-off of caching the profile?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><strong>Gain:</strong> <code>getMe</code> runs on every protected page load (route guard re-validates the session), so caching avoids a Mongo round trip each time.</p>
+                <p><strong>Cost:</strong> staleness and invalidation complexity. Updates must evict the key, and concurrent reads can re-cache old data (hence the delayed delete). A short TTL (5 min) bounds the worst case.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+          </section>
+
+          <!-- ======================= FRONTEND ======================= -->
+          <section class="qa-group" id="frontend">
+            <h3><span class="chip">Frontend</span> Frontend &amp; client</h3>
+            <p class="group-sub">State, routing, interceptors, UX.</p>
+
+            <details class="qa" data-cat="frontend" data-qid="f1">
+              <summary><span class="qmark">Q</span><span class="qtext">Why use Zustand with persist, and why exclude isLoading from persistence?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Zustand is a lightweight global store; the <code>persist</code> middleware keeps the user in <code>localStorage</code> so a refresh doesn't blank the header while the session is re-validated.</p>
+                <p><code>isLoading</code> is excluded via <code>partialize</code>. If a persisted <code>isLoading: true</code> survived a reload, the app could get stuck on the loading screen. Only stable data is persisted.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="frontend" data-qid="f2">
+              <summary><span class="qmark">Q</span><span class="qtext">How do ProtectedRoute and PublicRoutes work?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><strong>ProtectedRoute:</strong> on mount it calls <code>/user/getMe</code> to validate the session against the server (never trusting localStorage alone). While loading it shows <code>LoadingPage</code>; if there's no user it <code>Navigate</code>s to <code>/login</code>; otherwise it renders the child routes via <code>Outlet</code>.</p>
+                <p><strong>PublicRoutes:</strong> the inverse — if a user already exists it redirects to the dashboard, so logged-in users can't sit on the login page.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="frontend" data-qid="f3">
+              <summary><span class="qmark">Q</span><span class="qtext">Why re-validate the session with the server instead of trusting persisted localStorage?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><code>localStorage</code> is user-editable and can be stale — the cookie may have expired or the token may have been blacklisted on logout. Trusting it would show protected UI that immediately fails every API call.</p>
+                <p>Hitting <code>getMe</code> confirms the cookie is valid and refreshes the displayed profile. Persisted state is only a UX bridge, never the source of truth.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="frontend" data-qid="f4">
+              <summary><span class="qmark">Q</span><span class="qtext">Walk through the Axios interceptor: retry and single-flight refresh.</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>On a response error:</p>
+                <ul>
+                  <li><code>401 AUTH_TOKEN_MISSING</code> → force logout, redirect.</li>
+                  <li><code>401 AUTH_TOKEN_INVALID</code> and not yet retried → mark <code>_retry</code>, call <code>refreshAccessToken()</code>, then re-run the original request.</li>
+                  <li>Refresh failure → force logout and reject.</li>
+                </ul>
+                <p><code>refreshAccessToken</code> memoizes a single promise; concurrent 401s await the same rotation and each retries afterward, so the rotating token isn't invalidated by parallel refreshes.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="frontend" data-qid="f5">
+              <summary><span class="qmark">Q</span><span class="qtext">Why does the dashboard use Promise.allSettled instead of Promise.all?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>The dashboard loads three independent APIs: <code>/rate-limit</code>, <code>/activity/recent</code> and <code>/usage</code>. With <code>Promise.all</code>, one rejection fails the whole batch and blanks every card.</p>
+                <p><code>allSettled</code> returns each result (fulfilled or rejected) separately, so the rate-limit card can render even if activity logging failed. It's a resilience/UX choice for a dashboard made of independent widgets.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="frontend" data-qid="f6">
+              <summary><span class="qmark">Q</span><span class="qtext">Why skeleton loaders?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Skeletons preserve layout and communicate progress, avoiding the jarring content jump of a spinner. Each dashboard page has a matching skeleton (<code>DashboardSkeleton</code>, <code>UsageSkeleton</code>, etc.) so perceived performance is better on slower networks.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+          </section>
+
+          <!-- ======================= BACKEND ======================= -->
+          <section class="qa-group" id="backend">
+            <h3><span class="chip">Backend</span> Backend &amp; architecture</h3>
+            <p class="group-sub">Structure, middleware, validation, errors.</p>
+
+            <details class="qa" data-cat="backend" data-qid="b1">
+              <summary><span class="qmark">Q</span><span class="qtext">Why organize the backend by feature/module instead of by layer?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Each domain (user, playground, rateLimit, usage, activity) owns its controller, routes, service, DTOs and helpers. A change to rate limiting touches one folder instead of scattered global <code>controllers/</code>, <code>services/</code>, <code>routes/</code> directories.</p>
+                <p>It also makes boundaries obvious: modules depend on shared middleware/config, not on each other's internals.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="backend" data-qid="b2">
+              <summary><span class="qmark">Q</span><span class="qtext">Explain asyncHandler, createError and the centralized error handler.</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><code>asyncHandler</code> wraps async route handlers and forwards rejected promises to Express via <code>next(error)</code>, so you don't repeat try/catch everywhere.</p>
+                <p><code>createError(status, message)</code> builds an error with a <code>statusCode</code>. The error handler reads that code (default 500), logs server-side, and returns a consistent <code>{ success:false, status, message }</code> shape — with a stack/location only in development.</p>
+                <p>Result: predictable API errors and no leaking internals in production.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="backend" data-qid="b3">
+              <summary><span class="qmark">Q</span><span class="qtext">How is request validation done?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><code>dtoMiddleware(schema)</code> takes a Zod schema, runs <code>safeParse(req.body)</code>, returns <code>400</code> with formatted errors on failure, and replaces <code>req.body</code> with the parsed/typed data on success.</p>
+                <p>This keeps controllers clean and ensures only validated, correctly-typed input reaches the service layer.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="backend" data-qid="b4">
+              <summary><span class="qmark">Q</span><span class="qtext">How does the API Playground discover its routes for /api-list?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><code>getRoutes</code> reads the Express router's internal <code>stack</code>, filters to route layers, excludes <code>/api-list</code> itself, and maps each to <code>{ path, methods }</code>.</p>
+                <p>So the playground can introspect and display available endpoints without a hand-maintained list. It's a pragmatic use of Express internals for a demo feature.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="backend" data-qid="b5">
+              <summary><span class="qmark">Q</span><span class="qtext">How is usage recorded without slowing the response?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><code>usageLogger</code> registers <code>res.on('finish')</code>, which fires <em>after</em> the response is sent. It then computes latency (<code>Date.now() - startTime</code>), status, and status code, and writes to the usage list.</p>
+                <p>Because the write happens after the client already has the response, logging doesn't add latency to the user-facing request. Errors in logging are caught so they never crash the request.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="backend" data-qid="b6">
+              <summary><span class="qmark">Q</span><span class="qtext">What does graceful shutdown do?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>On <code>SIGINT</code>/<code>SIGTERM</code>, it stops accepting new connections (<code>server.close</code>) and exits cleanly, with a 10-second force-exit timer so a hung shutdown can't block termination.</p>
+                <p>Since Upstash is HTTP-based there is no persistent Redis socket to close, so the old <code>redis.quit()</code> call was removed. Graceful shutdown still matters for finishing in-flight requests.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+          </section>
+
+          <!-- ======================= SECURITY ======================= -->
+          <section class="qa-group" id="security">
+            <h3><span class="chip">Security</span> Security</h3>
+            <p class="group-sub">Threats and mitigations in this design.</p>
+
+            <details class="qa" data-cat="security" data-qid="s1">
+              <summary><span class="qmark">Q</span><span class="qtext">How does this design defend against XSS and CSRF for token storage?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><strong>XSS:</strong> tokens are in <code>httpOnly</code> cookies, so injected scripts can't read them. React also escapes rendered content by default.</p>
+                <p><strong>CSRF:</strong> <code>sameSite</code> cookies reduce cross-site sending; in production <code>sameSite=none</code> requires <code>secure</code>. CORS is locked to the client origin with credentials. For stronger protection, add CSRF tokens or Origin/Referer checks on state-changing routes.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="security" data-qid="s2">
+              <summary><span class="qmark">Q</span><span class="qtext">What is authRateLimiter protecting against?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><code>express-rate-limit</code> with 20 requests per 15 minutes on <code>/signup</code>, <code>/login</code> and <code>/rotate_token</code>. It limits credential-stuffing and brute-force attempts against auth endpoints, independent of the per-user API quota.</p>
+                <p>It returns standard rate-limit headers (draft-7) and a clear message when exceeded.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="security" data-qid="s3">
+              <summary><span class="qmark">Q</span><span class="qtext">What security headers and secrets handling are in place?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p><code>helmet()</code> sets sensible security headers. Secrets (JWT <code>ACCESS_SECRET</code>, Upstash URL/token, Mongo URL) live in environment variables, validated at startup so the app fails fast if missing.</p>
+                <p>Passwords are bcrypt-hashed; refresh tokens are SHA-256 hashed at rest. Never log tokens or secrets.</p>
+                <div class="qa-meta"><span class="chip green">Beginner</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+          </section>
+
+          <!-- ======================= SCENARIO ======================= -->
+          <section class="qa-group" id="scenario">
+            <h3><span class="chip violet">Scenario</span> Scenario-based questions</h3>
+            <p class="group-sub">“What would you do if…” — the ones that test understanding.</p>
+
+            <details class="qa" data-cat="scenario" data-qid="x1">
+              <summary><span class="qmark">?</span><span class="qtext">Two users share the same office IP. A per-user limit is used — is that correct, and what would change for per-IP?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>The current key is <code>rate:{userId}</code>, so each authenticated user gets their own quota — two users behind one IP don't interfere. That's desirable for authenticated APIs.</p>
+                <p>For an anonymous/public API you'd key by IP instead, e.g. <code>rate:ip:{req.ip}</code>. But IPs are shared (NAT) and spoofable, so for per-plan fairness keep identity-based keys. You can also combine both (per-user AND a coarser per-IP safety net) to stop a single actor creating many accounts to bypass limits.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="scenario" data-qid="x2">
+              <summary><span class="qmark">?</span><span class="qtext">Redis goes down. What happens to protected requests, and should you fail open or closed?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Currently the limiter calls Redis and forwards any error to the central error handler, so requests would fail (effectively <strong>fail closed</strong>) — safe for quota enforcement but bad for availability.</p>
+                <p>The choice is a product decision:</p>
+                <ul>
+                  <li><strong>Fail closed</strong> — reject when you can't verify the limit (security/abuse-sensitive).</li>
+                  <li><strong>Fail open</strong> — allow requests when Redis is unreachable (availability-first), optionally logging that limiting was bypassed.</li>
+                </ul>
+                <p>A common compromise: fail open for low-risk read endpoints, fail closed for expensive or sensitive writes, plus alerting on Redis errors.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="scenario" data-qid="x3">
+              <summary><span class="qmark">?</span><span class="qtext">A client fires 20 parallel requests exactly when it has 4 used. How many get through?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Exactly <strong>one</strong> more gets through (reaching 5); the rest get <code>429</code>. Because prune + count + add run atomically in Lua, Redis serializes the script executions. The first script that sees count = 4 adds the 5th; every subsequent script sees count = 5 and blocks.</p>
+                <p>Without the atomic script, several could read 4 concurrently and all be allowed — the bypass this design prevents.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="scenario" data-qid="x4">
+              <summary><span class="qmark">?</span><span class="qtext">An attacker steals a refresh token and replays it. What happens?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>If the legitimate client has already rotated past that token, the stored hash no longer matches, so <code>findOneAndUpdate</code> returns <code>null</code> → <code>401</code>. If the attacker replays first, the real user's next rotation fails — a signal of compromise.</p>
+                <p>Stronger designs add <strong>reuse detection</strong>: if an already-rotated token is presented, revoke the entire token family and force re-login. This project rejects the stale token; adding family revocation would be the next hardening step.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="scenario" data-qid="x5">
+              <summary><span class="qmark">?</span><span class="qtext">An access token leaks. How bad is it, and how do you revoke it?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Blast radius is bounded by the short access-token lifetime (default 15 minutes). But JWTs are stateless, so simply logging out on the server doesn't invalidate it globally — that's why logout writes it to the Redis blacklist.</p>
+                <p>To revoke a specific leaked token before it expires, add it to <code>blacklist:{token}</code> with a TTL equal to its remaining life. For mass revocation, use a per-user token version/nonce in the JWT and bump it.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="scenario" data-qid="x6">
+              <summary><span class="qmark">?</span><span class="qtext">The limit should differ per endpoint or per plan (free vs paid). How would you extend it?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Make the limit parameters (max, window) dynamic instead of constants: pass them into the Lua script as <code>ARGV</code>, derived from the user's plan or from an endpoint-to-limit config map.</p>
+                <p>Use separate keys per scope, e.g. <code>rate:{userId}:global</code> and <code>rate:{userId}:{route}</code>, so a per-endpoint limit and a global limit can coexist. Store plan info on the user (or in the JWT/a lookup) and resolve it in middleware before calling the limiter.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="scenario" data-qid="x7">
+              <summary><span class="qmark">?</span><span class="qtext">Traffic grows to millions of events. The usage list approach breaks down — what changes?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Storing each event in a Redis list and computing analytics on read (the current approach) doesn't scale: lists are capped and read-time aggregation is O(n).</p>
+                <p>Move analytics to an append-only store or time-series store and pre-aggregate: increment counters/buckets (e.g. per endpoint per minute) on write, then read small aggregates. Streams or a queue (Kafka/Redis Streams) can feed batch analytics. Keep Redis for the hot rate-limit state only.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="scenario" data-qid="x8">
+              <summary><span class="qmark">?</span><span class="qtext">Two signup requests for the same email arrive at once. What prevents duplicates?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>A unique index on <code>email</code> in MongoDB. If both inserts race, one succeeds and the other throws duplicate-key error code <code>11000</code>, which the service maps to a clean <code>409 "User already exists. Please login instead."</code></p>
+                <p>Relying on a prior <code>findOne</code> check alone would be a TOCTOU race; the database constraint is the real guarantee.</p>
+                <div class="qa-meta"><span class="chip amber">Intermediate</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+
+            <details class="qa" data-cat="scenario" data-qid="x9">
+              <summary><span class="qmark">?</span><span class="qtext">A mobile app or different domain needs to use this API. What cookie/CORS issues arise?</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="qa-body">
+                <p>Cross-site cookies require <code>SameSite=None; Secure</code> and HTTPS. CORS must allow the exact origin with <code>Access-Control-Allow-Credentials: true</code> and cannot use a wildcard origin when credentials are involved.</p>
+                <p>Native mobile apps don't manage browser cookies the same way — you'd typically switch to token-based auth (Authorization header) with secure storage (Keychain/Keystore) and short-lived access tokens plus refresh. The API already returns tokens, so it can support that with a small adapter.</p>
+                <div class="qa-meta"><span class="chip red">Advanced</span><button class="review-btn">Mark reviewed</button></div>
+              </div>
+            </details>
+          </section>
+
+          <div class="empty-state" id="qa-empty">
+            <strong>No questions match.</strong>
+            <p class="small mb-0">Try a different keyword or select the “All” filter.</p>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>LimitGuard docs · Built by Satyam Sharma · <span data-year></span></span>
+        <span class="footer-links">
+          <a href="index.html">Overview</a>
+          <a href="architecture.html">Architecture</a>
+          <a href="interview.html">Interview Prep</a>
+        </span>
+      </div>
+    </footer>
+
+    <script src="assets/main.js"></script>
+  </body>
+</html>

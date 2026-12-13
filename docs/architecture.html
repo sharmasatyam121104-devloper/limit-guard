@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LimitGuard — Architecture &amp; Design</title>
+    <meta
+      name="description"
+      content="LimitGuard system architecture: request lifecycle, auth flow, Redis sliding-window rate limiting, data model and engineering decisions."
+    />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="index.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          LimitGuard <span class="docs-tag">Docs</span>
+        </a>
+        <button class="menu-toggle" aria-label="Toggle menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <nav class="top-nav">
+          <a href="index.html">Overview</a>
+          <a href="architecture.html" class="active">Architecture</a>
+          <a href="interview.html">Interview Prep</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="toc">
+        <p class="toc-title">On this page</p>
+        <ul>
+          <li><a href="#overview">System overview</a></li>
+          <li><a href="#lifecycle">Request lifecycle</a></li>
+          <li><a href="#auth">Authentication flow</a></li>
+          <li><a href="#ratelimit">Rate limiting</a></li>
+          <li><a href="#data">Data model</a></li>
+          <li><a href="#modules">Module structure</a></li>
+          <li><a href="#decisions">Design decisions</a></li>
+        </ul>
+      </aside>
+
+      <main>
+        <section class="section" id="overview">
+          <div class="section-head">
+            <span class="kicker">Big picture</span>
+            <h2>System overview</h2>
+            <p>
+              A React single-page client talks to an Express API over Axios. The
+              API authenticates every protected request, throttles it through a
+              Redis sliding window, and records usage/activity. MongoDB holds
+              durable user data; Redis holds fast, expiring traffic data.
+            </p>
+          </div>
+
+          <div class="arch" aria-label="Architecture diagram">
+            <div class="arch-label">Client</div>
+            <div class="arch-row">
+              <div class="arch-node client">React 19 SPA<small>Dashboard · Playground · Usage</small></div>
+              <div class="arch-node client">Zustand store<small>persisted auth state</small></div>
+              <div class="arch-node client">Axios instance<small>withCredentials + interceptors</small></div>
+            </div>
+            <div class="arch-row"><span class="arch-arrow down">&rarr;</span></div>
+            <div class="arch-label">Express API (HTTPS · cookies)</div>
+            <div class="arch-row">
+              <div class="arch-node server">Middleware<small>cors · helmet · json · cookie-parser</small></div>
+              <div class="arch-node server">Auth<small>JWT + blacklist check</small></div>
+              <div class="arch-node server">Rate limiter<small>Lua sliding window</small></div>
+              <div class="arch-node server">Modules<small>user · usage · activity · playground</small></div>
+            </div>
+            <div class="arch-row">
+              <span class="arch-arrow down">&rarr;</span>
+              <span style="width:1.5rem"></span>
+              <span class="arch-arrow down">&rarr;</span>
+            </div>
+            <div class="arch-row">
+              <div class="arch-node store-mongo">MongoDB<small>users · refresh hashes</small></div>
+              <div class="arch-node store-redis">Redis (Upstash)<small>rate · usage · activity · cache · blacklist</small></div>
+            </div>
+          </div>
+
+          <div class="callout info" style="margin-top:1.25rem">
+            <span class="dot"></span>
+            <p>
+              <strong>Why two stores?</strong> Mongo is durable and relational-ish
+              (users, auth state). Redis is in-memory, ordered and TTL-friendly —
+              perfect for rolling windows and high-frequency request data that
+              you don't want to write to a document database on every call.
+            </p>
+          </div>
+        </section>
+
+        <section class="section" id="lifecycle">
+          <div class="section-head">
+            <span class="kicker">Trace a request</span>
+            <h2>Request lifecycle</h2>
+            <p>
+              Click a step to see what happens. This is the path of a protected
+              playground request such as <code>GET /play-ground/product</code>.
+            </p>
+          </div>
+
+          <div class="grid grid-2" style="align-items:start">
+            <div class="steps" id="lifecycle-steps">
+              <div class="step" data-title="Client → API" data-detail="Axios GET /play-ground/product. `withCredentials: true` so the HTTP-only `access_token` cookie is attached automatically. No token is readable by JS.">
+                <span class="step-num">1</span>
+                <div class="step-body"><h4>Client sends request</h4><p>Axios with credentials includes the cookie.</p></div>
+              </div>
+              <div class="step" data-title="Global middleware" data-detail="app.ts: cors(corsOptions) → helmet() → express.json() → express.urlencoded() → cookieParser(). Then the request is routed to /play-ground.">
+                <span class="step-num">2</span>
+                <div class="step-body"><h4>Global middleware</h4><p>CORS, Helmet, body parsing, cookie parsing.</p></div>
+              </div>
+              <div class="step" data-title="Authentication" data-detail="authMiddleware: read `access_token` cookie → `redis.get(blacklist:TOKEN)` → `jwt.verify(ACCESS_SECRET)` → set `req.userId`, `req.email`, `req.role`. Missing/invalid returns structured codes AUTH_TOKEN_MISSING / AUTH_TOKEN_INVALID.">
+                <span class="step-num">3</span>
+                <div class="step-body"><h4>Authenticate</h4><p>Verify token, reject revoked tokens.</p></div>
+              </div>
+              <div class="step" data-title="Logging hooks" data-detail="Router-level `activityMiddleware` and `usageLogger` attach `res.on('finish')` handlers. usageLogger is mounted BEFORE rateLimiter so blocked 429 responses are also recorded.">
+                <span class="step-num">4</span>
+                <div class="step-body"><h4>Attach logging hooks</h4><p>Record on response finish.</p></div>
+              </div>
+              <div class="step" data-title="Rate limit" data-detail="rateLimiter runs the atomic Lua script on `rate:{userId}`: ZREMRANGEBYSCORE (prune) → ZCARD (count) → allow &amp; ZADD + EXPIRE, or return 429 with Retry-After and reset info.">
+                <span class="step-num">5</span>
+                <div class="step-body"><h4>Throttle</h4><p>Prune → count → record (atomic).</p></div>
+              </div>
+              <div class="step" data-title="Controller → Service" data-detail="If allowed, the controller calls the playground service which returns a dummy payload. The rate-limit decision has already happened in Redis, not in the database.">
+                <span class="step-num">6</span>
+                <div class="step-body"><h4>Handle</h4><p>Controller/service returns data.</p></div>
+              </div>
+              <div class="step" data-title="Response + side effects" data-detail="On 'finish', usageLogger writes {endpointName,status,statusCode,latency} to `usage:{userId}` (RPUSH + LTRIM 1000 + EXPIRE 7d), and activityMiddleware writes an activity entry to `activity:{userId}` (LPUSH + LTRIM 100).">
+                <span class="step-num">7</span>
+                <div class="step-body"><h4>Respond &amp; record</h4><p>Usage + activity written to Redis.</p></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="small muted" style="margin-bottom:0.4rem">Selected step: <b id="step-summary"></b></div>
+              <div class="step-detail" id="step-detail"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="auth">
+          <div class="section-head">
+            <span class="kicker">Security</span>
+            <h2>Authentication flow</h2>
+            <p>
+              JWT access token + rotating refresh token, both delivered as
+              HTTP-only cookies. Explore each phase below.
+            </p>
+          </div>
+
+          <div class="tabs">
+            <div class="tab-buttons">
+              <button class="tab-btn active" data-tab="login">Login</button>
+              <button class="tab-btn" data-tab="protected">Authenticated request</button>
+              <button class="tab-btn" data-tab="refresh">Token refresh</button>
+              <button class="tab-btn" data-tab="logout">Logout</button>
+            </div>
+
+            <div class="tab-panel active" data-panel="login">
+              <p class="small muted">
+                <code>POST /user/login</code> · guarded by <code>authRateLimiter</code>
+                (20 attempts / 15 min) and Zod validation.
+              </p>
+              <div class="code">
+                <div class="code-head"><span>login flow</span><button class="copy-btn">Copy</button></div>
+                <pre><code>validate dto (zod)
+find user by email
+bcrypt.compare(password, user.password)      // reject on mismatch
+access_token  = jwt.sign({id,email,role}, ACCESS_SECRET, {expiresIn: 900s})
+refresh_token = crypto.randomBytes(64).toString("hex")
+store sha256(refresh_token) + refresh_issued_at in Mongo   // never store raw
+set HTTP-only cookies: access_token + refresh_token
+return { message, userData }</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-panel" data-panel="protected">
+              <p class="small muted">
+                Every protected route runs <code>authMiddleware</code> first.
+              </p>
+              <div class="code">
+                <div class="code-head"><span>authMiddleware</span><button class="copy-btn">Copy</button></div>
+                <pre><code>token = req.cookies.access_token
+if (!token)            -> 401 { code: "AUTH_TOKEN_MISSING" }
+if (await redis.get(`blacklist:${token}`))
+                       -> 401 { message: "Token has been revoked" }
+decoded = jwt.verify(token, ACCESS_SECRET)
+if (!decoded.id)       -> 401 { code: "AUTH_TOKEN_INVALID" }
+req.userId = decoded.id; req.email = decoded.email; req.role = decoded.role
+next()</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-panel" data-panel="refresh">
+              <p class="small muted">
+                <code>GET /user/rotate_token</code> — refresh token is rotated on
+                every use, and reuse is rejected.
+              </p>
+              <div class="code">
+                <div class="code-head"><span>rotation</span><button class="copy-btn">Copy</button></div>
+                <pre><code>oldHash = sha256(req.cookies.refresh_token)
+user    = findOne({ refresh_token: oldHash })          // invalid -> 401
+if (now - refresh_issued_at > REFRESH_TOKEN_EXPIRES)    // absolute expiry
+      -> clear token, 401 "Please login again"
+issue new access + new refresh
+rotated = findOneAndUpdate(
+  { _id: user._id, refresh_token: oldHash },           // atomic guard
+  { refresh_token: sha256(newRefresh), refresh_issued_at: now })
+if (!rotated) -> 401                                    // reuse / race
+set cookies again</code></pre>
+              </div>
+              <div class="callout info">
+                <span class="dot"></span>
+                <p>
+                  <strong>Client side:</strong> the Axios interceptor keeps a
+                  single in-flight refresh promise. Concurrent <code>401</code>s
+                  share one <code>rotate_token</code> call, so parallel requests
+                  can't invalidate each other's rotated token.
+                </p>
+              </div>
+            </div>
+
+            <div class="tab-panel" data-panel="logout">
+              <div class="code">
+                <div class="code-head"><span>logout</span><button class="copy-btn">Copy</button></div>
+                <pre><code>clear refresh_token + refresh_issued_at in Mongo
+expiresIn = decodedToken.exp - now
+if (expiresIn > 0)
+   redis.set(`blacklist:${access_token}`, "true", { ex: expiresIn })
+redis.del(`user:${userId}`)          // drop cached profile
+clear both cookies</code></pre>
+              </div>
+              <p class="small muted mb-0">
+                Blacklisting only the access token until its own expiry is enough
+                to revoke the session; the refresh token is already cleared.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="ratelimit">
+          <div class="section-head">
+            <span class="kicker">Core algorithm</span>
+            <h2>Rate limiting — sliding window log</h2>
+            <p>
+              Each user gets a Redis Sorted Set <code>rate:{userId}</code>. The
+              request timestamp is the score. The newest entries inside the last
+              60 seconds are the “window”.
+            </p>
+          </div>
+
+          <div class="grid grid-2" style="align-items:start">
+            <div class="stack">
+              <div class="card">
+                <h3>Algorithm</h3>
+                <ol style="margin:0.4rem 0 0;padding-left:1.2rem;color:var(--text-soft);font-size:0.92rem">
+                  <li>Remove entries older than <code>now - 60s</code>.</li>
+                  <li>Count what remains (<code>ZCARD</code>).</li>
+                  <li>If count &ge; 5 → reject with <code>429</code> and reset time.</li>
+                  <li>Else add the current request (<code>ZADD</code>) and refresh TTL.</li>
+                </ol>
+              </div>
+              <div class="callout warn">
+                <span class="dot"></span>
+                <p>
+                  <strong>Why Lua?</strong> Prune, count and add run as one atomic
+                  <code>EVAL</code>. Without it, two concurrent requests could
+                  both read count = 4 and both get allowed — a classic race that
+                  lets clients bypass the limit.
+                </p>
+              </div>
+            </div>
+
+            <div class="code">
+              <div class="code-head"><span>rateLimit.service.ts (core)</span><button class="copy-btn">Copy</button></div>
+              <pre><code>local key    = KEYS[1]        -- rate:{userId}
+local now    = tonumber(ARGV[1])
+local window = tonumber(ARGV[2])   -- 60
+local max    = tonumber(ARGV[3])   -- 5
+local member = ARGV[4]
+
+redis.call('ZREMRANGEBYSCORE', key, 0, now - window)
+
+local count  = redis.call('ZCARD', key)
+local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+local reset  = window
+if #oldest > 1 then
+  reset = (tonumber(oldest[2]) + window) - now
+end
+
+if count >= max then
+  return {0, count, reset}          -- blocked
+end
+
+redis.call('ZADD', key, now, member)
+redis.call('EXPIRE', key, window)
+return {1, count + 1, reset}        -- allowed</code></pre>
+            </div>
+          </div>
+
+          <h3 style="margin-top:1.75rem">When the limit is hit</h3>
+          <div class="grid grid-2" style="align-items:start">
+            <div class="code">
+              <div class="code-head"><span>HTTP 429 response</span><button class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 429 Too Many Requests
+Retry-After: 42
+
+{
+  "success": false,
+  "message": "Too many requests",
+  "data": {
+    "status": "Blocked",
+    "limit": 5,
+    "used": 5,
+    "remaining": 0,
+    "resetIn": 42
+  }
+}</code></pre>
+            </div>
+            <div class="card">
+              <h3>Reading the window</h3>
+              <p class="small">
+                <code>GET /rate-limit</code> prunes the set, takes the current
+                count and uses the <em>oldest</em> score to compute the real reset
+                time:
+              </p>
+              <div class="code" style="margin:0.6rem 0 0">
+                <div class="code-head"><span>reset time</span><button class="copy-btn">Copy</button></div>
+                <pre><code>resetIn = max(oldestScore + 60 - now, 0)</code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="data">
+          <div class="section-head">
+            <span class="kicker">Storage</span>
+            <h2>Data model</h2>
+            <p>
+              Durable identity in MongoDB; expiring traffic data in Redis. Here is
+              exactly what lives where.
+            </p>
+          </div>
+
+          <h3>MongoDB — <code>users</code> collection</h3>
+          <div class="table-wrap" style="margin-bottom:1.75rem">
+            <table>
+              <thead>
+                <tr><th>Field</th><th>Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>email</code></td><td>Unique login identifier (duplicate signup → 409).</td></tr>
+                <tr><td><code>password</code></td><td>bcrypt hash; compared with <code>bcrypt.compare</code>.</td></tr>
+                <tr><td><code>fullname</code>, <code>profile_image_url</code></td><td>Profile data shown in the UI.</td></tr>
+                <tr><td><code>refresh_token</code></td><td>SHA-256 hash of the current refresh token (raw token never stored).</td></tr>
+                <tr><td><code>refresh_issued_at</code></td><td>Used for absolute server-side refresh expiry.</td></tr>
+                <tr><td><code>last_login</code>, <code>auth_provider</code>, <code>role</code></td><td>Session metadata and authorization.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Redis — key catalog</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Key</th><th>Type</th><th>Contents</th><th>Expiry</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>rate:{userId}</code></td><td>Sorted set</td><td>Request timestamps (score = epoch seconds)</td><td>~60s after last write</td></tr>
+                <tr><td><code>usage:{userId}</code></td><td>List</td><td>JSON usage records (endpoint, status, latency)</td><td>trimmed to 1000 · TTL 7 days</td></tr>
+                <tr><td><code>activity:{userId}</code></td><td>List</td><td>JSON activity entries</td><td>trimmed to 100</td></tr>
+                <tr><td><code>user:{userId}</code></td><td>String</td><td>Cached getMe profile JSON</td><td>300s</td></tr>
+                <tr><td><code>blacklist:{token}</code></td><td>String</td><td>Revoked access token marker</td><td>until token expiry</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info" style="margin-top:1rem">
+            <span class="dot"></span>
+            <p>
+              <strong>Note:</strong> Upstash Redis auto-serializes values, so the
+              code reads usage/activity entries as objects and only parses legacy
+              raw strings as a fallback.
+            </p>
+          </div>
+        </section>
+
+        <section class="section" id="modules">
+          <div class="section-head">
+            <span class="kicker">Organization</span>
+            <h2>Module structure</h2>
+            <p>
+              The backend is grouped by feature (not by technical layer), so each
+              domain owns its controller, routes, service, DTOs and middleware.
+            </p>
+          </div>
+
+          <div class="grid grid-2" style="align-items:start">
+            <div class="code">
+              <div class="code-head"><span>limit-guard-server/src</span><button class="copy-btn">Copy</button></div>
+              <pre><code>config/      cors · db · redis
+middleware/  asyncHandler · auth · authRateLimiter
+             dto · errorHandler · notFound
+module/
+  user/       auth + profile (+ utils: cookies, token)
+  playGround/ dummy endpoints + route discovery
+  rateLimit/  sliding-window service + monitor
+  usage/      usage logger + reads
+  activity/   activity logger + reads
+utils/       createError
+app.ts       wiring
+server.ts    bootstrap + graceful shutdown</code></pre>
+            </div>
+            <div class="code">
+              <div class="code-head"><span>limit-guard-client/src</span><button class="copy-btn">Copy</button></div>
+              <pre><code>components/  ProtectedRoute · PublicRoutes · skeletons
+hooks/       useLogout
+interfaces/  typed API shapes
+layouts/     UserDashboardLayout
+pages/
+  auth/      Login · Signup
+  dashboard/ Dashboard · Profile · ApiPlayground
+             Usage · RateLimit · Activity · Notification
+routes/      AppRouter
+store/       authStore (Zustand + persist)
+utils/       httpRequest · clientCatchError · time</code></pre>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="decisions">
+          <div class="section-head">
+            <span class="kicker">Engineering</span>
+            <h2>Design decisions &amp; trade-offs</h2>
+          </div>
+          <div class="grid grid-2">
+            <div class="card"><h3>Mongo + Redis split</h3><p class="small mb-0">User data must survive and be queryable; rate/usage data is hot and disposable. Redis avoids a DB write on every request.</p></div>
+            <div class="card"><h3>Atomic Lua script</h3><p class="small mb-0">Prevents the check-then-act race between concurrent requests. One round trip, consistent result.</p></div>
+            <div class="card"><h3>Hashed refresh tokens</h3><p class="small mb-0">A database leak exposes only hashes. Rotation via a conditional <code>findOneAndUpdate</code> rejects reuse.</p></div>
+            <div class="card"><h3>HTTP-only cookies</h3><p class="small mb-0">Tokens are never exposed to JS, mitigating XSS token theft. <code>sameSite</code>/<code>secure</code> tighten CSRF posture in production.</p></div>
+            <div class="card"><h3>Single-flight refresh</h3><p class="small mb-0">Concurrent 401s share one rotation call — otherwise parallel refreshes would rotate each other's token away.</p></div>
+            <div class="card"><h3>Logging before limiting</h3><p class="small mb-0"><code>usageLogger</code> is mounted before <code>rateLimiter</code> so blocked requests are counted too — useful for “blocked requests” analytics.</p></div>
+            <div class="card"><h3><code>Promise.allSettled</code></h3><p class="small mb-0">Dashboard loads three endpoints in parallel; one failure doesn't blank the whole view.</p></div>
+            <div class="card"><h3>Race-safe cache invalidation</h3><p class="small mb-0">Profile update deletes the cache immediately and again after a short delay so an in-flight read can't re-cache stale data.</p></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>LimitGuard docs · Built by Satyam Sharma · <span data-year></span></span>
+        <span class="footer-links">
+          <a href="index.html">Overview</a>
+          <a href="architecture.html">Architecture</a>
+          <a href="interview.html">Interview Prep</a>
+        </span>
+      </div>
+    </footer>
+
+    <script src="assets/main.js"></script>
+  </body>
+</html>

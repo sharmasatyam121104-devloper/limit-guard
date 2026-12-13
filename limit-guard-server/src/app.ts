@@ -2,6 +2,11 @@ import express from "express";
 import helmet from "helmet";
 const app = express()
 
+// Behind a reverse proxy (Render/Vercel/Nginx), trust the first hop so that
+// secure cookies, req.ip and express-rate-limit read the real client IP
+// instead of the proxy IP.
+app.set("trust proxy", 1)
+
 import cookieParser from "cookie-parser"
 import { corsOptions } from "./config/cors.config";
 

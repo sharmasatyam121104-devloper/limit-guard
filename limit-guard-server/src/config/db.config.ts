@@ -10,9 +10,11 @@ const connectDB = async()=>{
         if(!DB_NAME){
             throw new Error("DB_NAME env variable missing.")
         }
-        const DB_STRIG = `${DB_URL}/${DB_NAME}`
 
-        await mongoose.connect(DB_STRIG)
+        // Use dbName option instead of string concatenation so full Atlas
+        // connection strings (mongodb+srv://...?retryWrites=true&w=majority)
+        // keep their query params intact.
+        await mongoose.connect(DB_URL, { dbName: DB_NAME })
 
         console.log(`Database connected`);
     } 

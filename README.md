@@ -428,7 +428,7 @@ This prevents stale client-side authentication state.
 * MongoDB
 * Mongoose
 * Redis
-* ioredis
+* @upstash/redis
 * JWT
 * bcrypt
 * Zod
@@ -633,7 +633,8 @@ PORT=8080
 DB_URL=mongodb://127.0.0.1:27017
 DB_NAME=limit-guard
 
-REDIS_URL=your_redis_connection_string
+UPSTASH_REDIS_REST_URL=your_upstash_rest_url
+UPSTASH_REDIS_REST_TOKEN=your_upstash_rest_token
 
 ACCESS_SECRET=your_access_token_secret
 
